@@ -69,7 +69,7 @@ databricks experimental aitools tools query --warehouse <WH> -o json \
 
 Keep the source set **focused** — 5 or fewer is a good target, 30 is the hard limit. Organize by business domain, not by report.
 
-**Metric View check:** if the sources are raw tables and the questions center on reusable KPIs (revenue, margin, conversion rate…), a governed Metric View usually gives Genie better answers — suggest building one with the `databricks-metric-views` skill. Proceed with raw tables when they're the intended source or the questions need raw detail. Design rules that affect Genie ([metric-view-advisor.md § Genie Design Rules](../../databricks-metric-views/references/metric-view-advisor.md#genie-design-rules)): each Metric View has exactly one fact source (a single fact table is the `source`, with dimensions in its `joins`; a base view only for multi-fact or nested KPIs), and the Agent gets the Metric View, not its base view.
+**Metric View check:** if the sources are raw tables and the questions center on reusable KPIs (revenue, margin, conversion rate…), a governed Metric View usually gives Genie better answers — suggest building one with the `databricks-metric-views` skill. Proceed with raw tables when they're the intended source or the questions need raw detail. Design rules that affect Genie ([create-patterns.md § Genie Design Rules](../../databricks-metric-views/references/create-patterns.md#genie-design-rules)): each Metric View has exactly one fact source (a single fact table is the `source`, with dimensions in its `joins`; a base view only for multi-fact or nested KPIs), and the Agent gets the Metric View, not its base view.
 
 ### Step 3 — Build the space and create
 
@@ -89,7 +89,7 @@ Use whichever fit the sources — a Metric View Agent skips joins/snippets; a si
 - **Per-column context** (`column_configs[]`, one entry per column): `description`, `synonyms`, `enable_format_assistance` / `enable_entity_matching` (selective — see above), `exclude` to hide noisy technical columns.
 - **Join specs** — define a join when there's real evidence: a declared **foreign key** (`information_schema` / `DESCRIBE`), a PK/FK match confirmed by a cardinality check while profiling, a join seen in query history, or explicit user confirmation. Don't infer a join from column-name coincidence alone.
 - **SQL snippets** — reusable filters/expressions/measures a Metric View doesn't already govern (often none for a well-modeled Metric View).
-- **SQL functions** — trusted registered UC logic. Use one (not a Metric View) when a measure **fails the additivity / single-pass test**: non-additive at the queried grain, dependent on the user's filter selection, iterative, or returning a bundle of tables ([decision test](../../databricks-metric-views/references/metric-view-advisor.md#when-a-metric-view-is-not-the-right-tool--governed-function)). Clear the [methodology parity gate](improve-genie-agent.md#methodology-parity-gate) before benchmarking routing to it.
+- **SQL functions** — trusted registered UC logic. Use one (not a Metric View) when a measure **fails the additivity / single-pass test**: non-additive at the queried grain, dependent on the user's filter selection, iterative, or returning a bundle of tables ([decision test](../../databricks-metric-views/references/governed-functions.md)). Clear the [methodology parity gate](improve-genie-agent.md#methodology-parity-gate) before benchmarking routing to it.
 - **Example SQL** — one instructive example per distinct query *shape* (aggregate, group-by, time window, ratio/`MEASURE()`, ranking, CTE-then-join). Adapt the Step 2 probe queries and query-history samples to real columns/values; don't invent SQL.
 - **Text instructions** — global behavior that isn't tied to one column: disambiguation rules, business caveats, summary/formatting expectations. Prefer a structured surface when the rule maps cleanly to one (a column synonym, a filter snippet), but instructions are a normal part of a solid room. When fixing a specific failure they're the last lever ([improve-genie-agent.md § Failure → lever](improve-genie-agent.md#failure--lever)). Max one `text_instructions` item.
 - **Volumes** (`data_sources.volumes[]`): documents; the `description` says what's in them and when to use them (routing vs the tables). Setup, indexing, and limits: [Documents](#documents-uc-volumes).
@@ -142,8 +142,8 @@ Don't prefix non-columns: string literals, `<placeholders>`, `:params`, and CTE-
         "identifier": "catalog.ops.gold_otp_summary",
         "column_configs": [
           {"column_name": "flight_date", "description": ["Scheduled departure date."]},
-          {"column_name": "region", "enable_format_assistance": true, "enable_entity_matching": true, "synonyms": ["area", "market"]},
-          {"column_name": "internal_batch_id", "exclude": true}
+          {"column_name": "internal_batch_id", "exclude": true},
+          {"column_name": "region", "enable_format_assistance": true, "enable_entity_matching": true, "synonyms": ["area", "market"]}
         ]
       }
     ]
@@ -164,6 +164,7 @@ Don't prefix non-columns: string literals, `<placeholders>`, `:params`, and CTE-
 - **Unique 32-char lowercase hex `id`** (no hyphens) on every item in `sample_questions`, `example_question_sqls`, `text_instructions`, `join_specs`, all `sql_snippets` sub-arrays, and `benchmarks.questions`. Question IDs unique across `sample_questions` + `benchmarks.questions` combined; instruction IDs unique across `text_instructions` + `example_question_sqls` + `join_specs` + all `sql_snippets` sub-arrays combined.
 - **Text fields are arrays of strings** — `question`, `sql`, `content` (not plain strings).
 - **Sort order:** id-keyed arrays sorted by `id`; `data_sources.tables`/`metric_views` by `identifier`; `column_configs` by `column_name`.
+- **Sample-question sequence:** the API exports `sample_questions` in ascending ID order. To preserve a requested sequence in API readback, generate and sort the IDs first, then assign them to the questions in that sequence. Sorting question objects after assigning random IDs scrambles their order. After creating the space, read it back with `--include-serialized-space` and check the question sequence; the chat UI may separately sample or shuffle starter chips.
 - **`text_instructions` ≤ 1 item.** **`data_sources.tables` ≤ 30.** **`volumes` ≤ 10**, MANAGED volumes only, whole volume indexed. Per-string field ≤ 25,000 chars; total JSON ≤ 3.5 MB.
 - Common errors → cause: `sample_question.id must be provided` (missing hex id); `Expected an array for <field>` (string where an array is required); `must be sorted by id`; `Unknown field 'benchmarks'` (nested under `instructions` instead of top-level).
 
@@ -212,8 +213,10 @@ def build_serialized_space(table_identifier, sample_questions=None, instruction_
         table["column_configs"] = sorted(column_configs, key=lambda c: c["column_name"])
     payload = {"version": 2, "data_sources": {"tables": [table]}}   # metric_views: [...] for a Metric View source
     if sample_questions:
-        payload.setdefault("config", {})["sample_questions"] = sorted(
-            [{"id": newid(), "question": [q]} for q in sample_questions], key=lambda x: x["id"])
+        questions = list(sample_questions)
+        question_ids = sorted(newid() for _ in questions)
+        payload.setdefault("config", {})["sample_questions"] = [
+            {"id": question_id, "question": [q]} for question_id, q in zip(question_ids, questions)]
     instructions = {}
     if instruction_rules:
         instructions["text_instructions"] = [{"id": newid(), "content": list(instruction_rules)}]
