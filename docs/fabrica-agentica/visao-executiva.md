@@ -1,0 +1,87 @@
+---
+name: "Fábrica de software agêntica — visão executiva"
+description: "Uma página para liderança técnica: o que é a fábrica agêntica, onde as fontes concordam, como fica no Databricks, PoC em 4 degraus, riscos e métricas"
+tipo: resumo-executivo
+updated_at: 2026-12-14
+---
+
+# Fábrica de software agêntica: visão executiva
+
+**↑** [fabrica-agentica/](MAPA.md) · detalhe: [guia de convergências](guia-convergencias.md) e [esboço Databricks](esboco-databricks.md)
+
+## A tese
+
+**Fábrica agêntica é um processo padronizado por onde toda mudança passa.** Agentes executam as etapas; o time define as regras, os checks e quanta autonomia cada fluxo tem. O ganho vem do processo e da medição, não do agente sozinho. Sem processo, o resultado é volume de PR que ninguém revisa.
+
+## O que o mercado já concorda
+
+Factory, Warp, GitHub, OpenAI e Anthropic publicaram desenhos que convergem em 13 pontos. Todas vendem produto, então convergência aqui não é evidência independente. Os 5 pontos que mais pesam numa decisão:
+
+| Princípio | Na prática |
+|---|---|
+| Contrato entre etapas | Cada etapa devolve uma saída com formato definido, validada antes da próxima |
+| Prova e juiz separados | O agente prova no comportamento; quem aprova é outro agente, sem saber o autor, e depois o humano |
+| Regra vira código | Erro recorrente vira lint, hook ou gate; a própria fábrica é versionada e testada |
+| Identidade separada | Quem gera o patch não entrega: o agente não tem credencial de escrita nem de produção |
+| Autonomia medida | Automerge só onde a medição mostra que a IA quebra menos que o humano; até lá, humano aprova |
+
+**Onde divergem:** a OpenAI deixa o agente fazer merge do próprio PR, com poucos gates; Anthropic e Factory mantêm aprovação humana. E o avaliador pesado (que roda o app, várias rodadas) só compensa em tarefa difícil: no harness longo da Anthropic, custou mais de 20× o agente sozinho.
+
+Números de caso, todos autodeclarados: na Warp, 20–30% das issues já rodam de ponta a ponta; a Provation cortou 90% do custo do pipeline de IA instrumentando e otimizando cada workflow.
+
+## O que muda em dados
+
+A falha também vem do dado (schema que mudou na origem, carga atrasada) e pode ficar silenciosa por semanas. Por isso a prova é **no resultado da tabela**, com dado real em sandbox: contagem, chaves, duplicidade, idempotência na 2ª execução, backfill. O lineage mede o impacto de cada mudança.
+
+## Como fica no Databricks
+
+- **Orquestração:** Lakeflow Jobs, disparado por issue no Jira ou por um job que lê as tabelas `system.*`.
+- **Execução:** tarefa Genie Code no job para triagem, implementação e juiz, guiada pelas skills do framework SDD (o framework de spec-driven development open source, [genie-code-agent-spec](https://github.com/douglittig/genie-code-agent-spec)); o `sdd-gates`, pacote de validação desse framework, valida cada saída.
+- **Segurança:** dois jobs com dois service principals, porque no Lakeflow Jobs a identidade (*Run as*) vale para o job inteiro. O do agente só enxerga o catálogo de dev e grava um patch. O de entrega só lê o patch e abre o PR. Humano aprova PR e deploy.
+- **Medição:** `system.billing.usage` dá o custo, desde que a tarefa de job apareça com uma origem identificável (só a do CLI está documentada; confirmar no degrau 1). Uma tabela própria registra veredito e retrabalho.
+
+| Peça | Estado em 14/12/2026 |
+|---|---|
+| Lakeflow Jobs, DABs, expectations, `system.billing.usage`, Unity Gateway | GA |
+| Shallow clone em Unity Catalog | Public Preview |
+| Genie ZeroOps (detecção de incidente; config por usuário, não aceita service principal), traces do Genie Code | Beta |
+| Tarefa Genie Code em job | Doc sem selo de status em 14/12 |
+| Tarefa Genie Code em DABs ou API | Não existe: só pela UI |
+| Push e PR pela tarefa Genie Code | Não testado |
+
+## PoC em 4 degraus
+
+| Degrau | O que faz | O que prova | Escreve? |
+|---|---|---|---|
+| 1. Triagem | Agente lê a issue e devolve diagnóstico em JSON validado; comenta no Jira | Contrato e custo por execução | Não altera código nem dado |
+| 2. Detecção | Job determinístico vigia falha, duração e custo; fora da faixa, chama a triagem e abre issue | Loop de entrada sem humano | Não altera código nem dado |
+| 3. Implementação pequena | Agente em dev → juiz → patch → outro job abre o PR → humano aprova | Separação de identidades e qualidade do juiz | Só em dev |
+| 4. Entrega | Deploy por CI, medição pós-deploy, rollback ensaiado, score de risco ordenando a fila | Fábrica fim a fim, medida | Produção, com humano |
+
+Cada degrau só começa quando o anterior tem custo e retrabalho medidos.
+
+## Riscos principais
+
+| Risco | Mitigação |
+|---|---|
+| A tarefa Genie Code aprova as próprias ações sempre (auto-approve não desliga) | O limite vem do grant do service principal e dos dois jobs, não do agente |
+| A fábrica não fica 100% como código (tarefa Genie Code só pela UI) | Jobs de apoio em DABs; testar export e deploy antes de escalar |
+| Custo pay-as-you-go cresce com rodadas de juiz | Medir desde a 1ª execução; avaliador pesado só em mudança média ou maior, e só se a medição mostrar que vale |
+| Prompt injection pelo texto da issue | Só labels de quem tem permissão disparam; texto sanitizado antes do prompt |
+
+## Como medir o sucesso
+
+- **Custo por mudança entregue**, não por sessão.
+- **Retrabalho:** rodadas do juiz e correções depois do PR.
+- **Taxa de merge sem arrependimento:** PR aprovado sem incidente nem rollback em 30 dias (o conceito é do Eno Reyes, da Factory; a janela de 30 dias é nossa). É ela que libera, ou não, mais autonomia.
+
+## Construir ou comprar
+
+O desenho usa a tarefa Genie Code nativa porque dado, lineage e permissões já estão no Unity Catalog. Se o degrau 1 mostrar que a tarefa não serve (push, PR, custo), a alternativa no mesmo workspace é Claude Code ou Codex pelo Unity Gateway (GA). Plataformas prontas (Warp, Factory) entram na comparação se o custo de montar passar do de comprar.
+
+## Próximo passo
+
+Degrau 1, triagem só leitura:
+- **Precisa de:** workspace com catálogo de dev, dois service principals, um projeto Jira com label de disparo e um lote de issues reais pequenas.
+- **Primeiro experimento:** confirmar o que a tarefa Genie Code faz no repositório (push, PR), com quais grants, e como o custo aparece em `system.billing.usage`.
+- **Sai do degrau quando:** o JSON passa no `sdd-gates` de forma estável e o custo por triagem é conhecido.
