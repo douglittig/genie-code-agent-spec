@@ -18,7 +18,7 @@ updated_at: 2026-12-14
 - **Dex Horthy (Factory, ex-HumanLayer):** palestra na AI Engineer (12/11). A Factory comprou a HumanLayer em 04/11, e ele fala de dentro da Factory.
 - **De apoio:** resumo da [live da TLC](../../assets/documentation/fabrica-agentica/tlc-live-02-fabrica-agentica-resumo.md) e três fontes Databricks (blog do Genie ZeroOps, doc da tarefa Genie Code em jobs, doc do Genie Code CLI).
 
-O white paper da Factory pede cadastro e não foi lido. As citações vão no original e foram conferidas com grep no arquivo da fonte.
+O white paper da Factory pede cadastro e não foi lido. As citações estão no idioma original.
 
 ## 0. A definição em comum
 
