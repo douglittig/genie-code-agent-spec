@@ -4,6 +4,7 @@ description: "Execute code and manage compute on Databricks: run Python/Scala/SQ
 compatibility: Requires databricks CLI (>= v1.0.0)
 metadata:
   version: "0.1.0"
+  cli_command_groups: "clusters, warehouses"
 parent: databricks-core
 ---
 
@@ -34,7 +35,7 @@ Spark-based code? → Databricks Connect (fastest)
 Heavy/long-running (ML)? → Serverless Job (independent)
 Need state across calls? → Interactive Cluster (list and ask which one to use)
 Scala/R? → Interactive Cluster (list and ask which one to use)
-Untrusted / agent-generated code, or need an isolated Linux env? → Databricks Sandbox
+Untrusted / agent-generated code, or need an isolated Linux env? → Databricks Sandbox (ask the user before creating one; it bills while running)
 ```
 
 
@@ -101,7 +102,7 @@ Interactive clusters are **slow to start (3-8 min)** and cost money while runnin
 
 ### Databricks Sandbox → [skill](../databricks-sandbox/SKILL.md)
 
-Isolated serverless environment for running untrusted or agent-generated code, driven through the Databricks SDK. Prefer it for agent tool-execution and ephemeral build/test environments rather than Spark workloads. See the [`databricks-sandbox`](../databricks-sandbox/SKILL.md) skill for lifecycle, command execution, and file operations.
+Isolated serverless environment for running untrusted or agent-generated code, driven through the Databricks SDK. Prefer it for agent tool-execution and ephemeral build/test environments rather than Spark workloads. Ask the user before you create a sandbox, since it bills while running. See the [`databricks-sandbox`](../databricks-sandbox/SKILL.md) skill for lifecycle, command execution, and file operations.
 
 ## CLI Command Map
 
