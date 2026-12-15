@@ -67,9 +67,9 @@ databricks experimental aitools tools query --warehouse <WH> -o json \
    ORDER BY end_time DESC LIMIT 20"
 ```
 
-Keep the source set **focused** — 5 or fewer is a good target, 30 is the hard limit. Organize by business domain, not by report.
+Keep the source set **focused**: 5 or fewer is a good target, 50 is the hard limit. Organize by business domain, not by report.
 
-**Metric View check:** if the sources are raw tables and the questions center on reusable KPIs (revenue, margin, conversion rate…), a governed Metric View usually gives Genie better answers — suggest building one with the `databricks-metric-views` skill. Proceed with raw tables when they're the intended source or the questions need raw detail. Design rules that affect Genie ([metric-view-advisor.md § Genie Design Rules](../../databricks-metric-views/references/metric-view-advisor.md#genie-design-rules)): each Metric View has exactly one fact source (a single fact table is the `source`, with dimensions in its `joins`; a base view only for multi-fact or nested KPIs), and the Agent gets the Metric View, not its base view.
+**Metric View check:** if the sources are raw tables and the questions center on reusable KPIs (revenue, margin, conversion rate…), a governed Metric View usually gives Genie better answers — suggest building one with the `databricks-metric-views` skill. Proceed with raw tables when they're the intended source or the questions need raw detail. Design rules that affect Genie ([create-patterns.md § Genie Design Rules](../../databricks-metric-views/references/create-patterns.md#genie-design-rules)): each Metric View has exactly one fact source (a single fact table is the `source`, with dimensions in its `joins`; a base view only for multi-fact or nested KPIs), and the Agent gets the Metric View, not its base view.
 
 ### Step 3 — Build the space and create
 
@@ -86,10 +86,10 @@ Use whichever fit the sources — a Metric View Agent skips joins/snippets; a si
 
 - **Agent description** — set one; it tells users and calling agents what the Agent covers.
 - **Metric View semantics** — when a Metric View owns the definition, reference it via `MEASURE()`; don't re-derive its formulas.
-- **Per-column context** (`column_configs[]`, one entry per column): `description`, `synonyms`, `enable_format_assistance` / `enable_entity_matching` (selective — see above), `exclude` to hide noisy technical columns.
+- **Per-column context** (`column_configs[]`, one entry per column): `description`, `synonyms`, `enable_format_assistance` / `enable_entity_matching` (selective, see above), `exclude` to hide secrets, credentials, and sensitive columns (PII and other data the Agent's users should not see), plus ETL metadata, all-null columns, raw blobs, and embeddings.
 - **Join specs** — define a join when there's real evidence: a declared **foreign key** (`information_schema` / `DESCRIBE`), a PK/FK match confirmed by a cardinality check while profiling, a join seen in query history, or explicit user confirmation. Don't infer a join from column-name coincidence alone.
 - **SQL snippets** — reusable filters/expressions/measures a Metric View doesn't already govern (often none for a well-modeled Metric View).
-- **SQL functions** — trusted registered UC logic. Use one (not a Metric View) when a measure **fails the additivity / single-pass test**: non-additive at the queried grain, dependent on the user's filter selection, iterative, or returning a bundle of tables ([decision test](../../databricks-metric-views/references/metric-view-advisor.md#when-a-metric-view-is-not-the-right-tool--governed-function)). Clear the [methodology parity gate](improve-genie-agent.md#methodology-parity-gate) before benchmarking routing to it.
+- **SQL functions** — trusted registered UC logic. Use one (not a Metric View) when a measure **fails the additivity / single-pass test**: non-additive at the queried grain, dependent on the user's filter selection, iterative, or returning a bundle of tables ([decision test](../../databricks-metric-views/references/governed-functions.md)). Clear the [methodology parity gate](improve-genie-agent.md#methodology-parity-gate) before benchmarking routing to it.
 - **Example SQL** — one instructive example per distinct query *shape* (aggregate, group-by, time window, ratio/`MEASURE()`, ranking, CTE-then-join). Adapt the Step 2 probe queries and query-history samples to real columns/values; don't invent SQL.
 - **Text instructions** — global behavior that isn't tied to one column: disambiguation rules, business caveats, summary/formatting expectations. Prefer a structured surface when the rule maps cleanly to one (a column synonym, a filter snippet), but instructions are a normal part of a solid room. When fixing a specific failure they're the last lever ([improve-genie-agent.md § Failure → lever](improve-genie-agent.md#failure--lever)). Max one `text_instructions` item.
 - **Volumes** (`data_sources.volumes[]`): documents; the `description` says what's in them and when to use them (routing vs the tables). Setup, indexing, and limits: [Documents](#documents-uc-volumes).
@@ -142,8 +142,8 @@ Don't prefix non-columns: string literals, `<placeholders>`, `:params`, and CTE-
         "identifier": "catalog.ops.gold_otp_summary",
         "column_configs": [
           {"column_name": "flight_date", "description": ["Scheduled departure date."]},
-          {"column_name": "region", "enable_format_assistance": true, "enable_entity_matching": true, "synonyms": ["area", "market"]},
-          {"column_name": "internal_batch_id", "exclude": true}
+          {"column_name": "internal_batch_id", "exclude": true},
+          {"column_name": "region", "enable_format_assistance": true, "enable_entity_matching": true, "synonyms": ["area", "market"]}
         ]
       }
     ]
@@ -164,7 +164,8 @@ Don't prefix non-columns: string literals, `<placeholders>`, `:params`, and CTE-
 - **Unique 32-char lowercase hex `id`** (no hyphens) on every item in `sample_questions`, `example_question_sqls`, `text_instructions`, `join_specs`, all `sql_snippets` sub-arrays, and `benchmarks.questions`. Question IDs unique across `sample_questions` + `benchmarks.questions` combined; instruction IDs unique across `text_instructions` + `example_question_sqls` + `join_specs` + all `sql_snippets` sub-arrays combined.
 - **Text fields are arrays of strings** — `question`, `sql`, `content` (not plain strings).
 - **Sort order:** id-keyed arrays sorted by `id`; `data_sources.tables`/`metric_views` by `identifier`; `column_configs` by `column_name`.
-- **`text_instructions` ≤ 1 item.** **`data_sources.tables` ≤ 30.** **`volumes` ≤ 10**, MANAGED volumes only, whole volume indexed. Per-string field ≤ 25,000 chars; total JSON ≤ 3.5 MB.
+- **Sample-question sequence:** the API exports `sample_questions` in ascending ID order. To preserve a requested sequence in API readback, generate and sort the IDs first, then assign them to the questions in that sequence. Sorting question objects after assigning random IDs scrambles their order. After creating the space, read it back with `--include-serialized-space` and check the question sequence; the chat UI may separately sample or shuffle starter chips.
+- **`text_instructions` ≤ 1 item.** **Data sources (tables, views, metric views) ≤ 50.** **`volumes` ≤ 10**, MANAGED volumes only, whole volume indexed. Per-string field ≤ 25,000 chars; total JSON ≤ 3.5 MB.
 - Common errors → cause: `sample_question.id must be provided` (missing hex id); `Expected an array for <field>` (string where an array is required); `must be sorted by id`; `Unknown field 'benchmarks'` (nested under `instructions` instead of top-level).
 
 ### column_configs sub-fields
@@ -212,8 +213,10 @@ def build_serialized_space(table_identifier, sample_questions=None, instruction_
         table["column_configs"] = sorted(column_configs, key=lambda c: c["column_name"])
     payload = {"version": 2, "data_sources": {"tables": [table]}}   # metric_views: [...] for a Metric View source
     if sample_questions:
-        payload.setdefault("config", {})["sample_questions"] = sorted(
-            [{"id": newid(), "question": [q]} for q in sample_questions], key=lambda x: x["id"])
+        questions = list(sample_questions)
+        question_ids = sorted(newid() for _ in questions)
+        payload.setdefault("config", {})["sample_questions"] = [
+            {"id": question_id, "question": [q]} for question_id, q in zip(question_ids, questions)]
     instructions = {}
     if instruction_rules:
         instructions["text_instructions"] = [{"id": newid(), "content": list(instruction_rules)}]
@@ -226,6 +229,8 @@ def build_serialized_space(table_identifier, sample_questions=None, instruction_
 ```
 
 ## CLI
+
+**Get explicit user approval before any `create-space` or `update-space` call.** Show the user the full `serialized_space`, the warehouse, and the target path. `create-space` makes a live Agent that users can query. `update-space` replaces the whole configuration of a live Agent, so any part missing from the payload is removed. Do not run either command until the user approves this exact version.
 
 `WAREHOUSE_ID` and the serialized space are **positional**; `title`/`description`/`parent-path` are flags — no hand-escaped JSON string.
 
@@ -294,9 +299,9 @@ SPACE_ID=$(databricks genie create-space WAREHOUSE_ID "$(jq -c . genie_agent.jso
 4. **Ask in Agent mode.** The chat-mode Conversation API (`start-conversation`) ignores volumes and answers that it can't find the content. Call and response format: [query-genie-agent.md § Agent Mode API](query-genie-agent.md#agent-mode-api).
 
 - **Routing = the volume `description` + one text instruction** saying what's in the documents and when to use them instead of the tables. This replaces the KA instructions and the Supervisor tool descriptions.
-- **Requirements:** a workspace admin enables the Beta preview *Analyze Files in Volumes with Genie Agents* (and *Agent Mode APIs for Genie Agents* for API access). The region needs Agent mode, Lakebase, `ai_parse_document`, and Foundation Model APIs; not on AWS GovCloud; some regions (Mumbai, Singapore, Canada Central, São Paulo) need cross-Geo processing enabled by an account admin.
-- **Permissions:** the Agent runs as the asking user, so every user needs `READ VOLUME` plus the *Workspace access* and *Databricks SQL access* entitlements; account-only users can't use it during the Beta. An app service principal also needs `CAN RUN` on the Agent.
-- **Limits:** the **whole volume** is indexed (you can't pick a subfolder), so use a volume that holds only the documents, without eval JSON or scratch files. 10 volumes per Agent, 250 per workspace, 10,000 files per volume; files over 100 MB or 500 pages are skipped. Types: PDF, DOC/DOCX, PPT/PPTX, MD, TXT, JPG/JPEG/PNG/TIFF/TIF. For Google Drive or SharePoint content, attach an MCP connector instead of copying files into a volume.
+- **Requirements:** a workspace admin enables the Public Preview *Analyze Files in Volumes with Genie Agents* on the Previews page. The region needs Agent mode, Lakebase, `ai_parse_document`, and Foundation Model APIs; not on AWS GovCloud; some regions (Mumbai, Singapore, Canada Central, São Paulo) need cross-Geo processing enabled by an account admin.
+- **Permissions:** the Agent runs as the asking user, so every user needs `READ VOLUME` plus the *Workspace access* and *Databricks SQL access* entitlements; account-only users can't use it during the Public Preview. An app service principal also needs `CAN RUN` on the Agent.
+- **Limits:** the **whole volume** is indexed (you can't pick a subfolder), so use a volume that holds only the documents, without eval JSON or scratch files. 10 volumes per Agent, 250 per workspace, 10,000 files per volume (above that, enable file events on the external location that holds the volume; a volume on default storage needs no setup); files over 100 MB or 500 pages are skipped. Types: PDF, DOC/DOCX, PPT/PPTX, MD, TXT, JPG/JPEG/PNG/TIFF/TIF. For Google Drive or SharePoint content, attach an MCP connector instead of copying files into a volume.
 - **Evaluate document answers with benchmarks:** a document question has no SQL answer, so write it as a benchmark with `"answer": [{"format": "SQL", "content": []}]` and the expected fact as its `evaluation_note` (e.g. from a `pdf_eval_questions.json`) (schema: [improve-genie-agent.md § Benchmark repair & pruning](improve-genie-agent.md#benchmark-repair--pruning)). `genie-create-eval-run` only runs chat mode, so it can't score document answers (they come back `NEEDS_REVIEW`); run those questions through the [Agent-mode loop](query-genie-agent.md#agent-mode-benchmark-evaluation-loop) and grade each answer against its note.
 - **Billing:** parsing is billed as AI Functions (`ai_parse_document`); answering as Genie usage.
 
