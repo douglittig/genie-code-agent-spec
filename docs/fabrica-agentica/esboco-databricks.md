@@ -9,7 +9,7 @@ updated_at: 2026-12-14
 
 **↑** [fabrica-agentica/](MAPA.md) · régua: [guia de convergências](guia-convergencias.md) · fontes: [kb/fontes-fabrica-agentica/](../../assets/documentation/fabrica-agentica/)
 
-**De onde vem:** a v1 foi feita no chat em 14/12, a partir da live da TLC. Esta v2 passa a v1 pelas 13 convergências do guia.
+**De onde vem:** a v1 saiu da [live da TLC](../../assets/documentation/fabrica-agentica/tlc-live-02-fabrica-agentica-resumo.md). Esta v2 passa a v1 pelas 13 convergências do guia.
 
 **O que muda da v1 para a v2:**
 - identidades separadas para o agente e para a entrega, em dois jobs (o *Run as* vale para o job inteiro);
@@ -18,8 +18,6 @@ updated_at: 2026-12-14
 - detecção determinística que dispara a fábrica;
 - score de risco adaptado para dados;
 - medição de retrabalho.
-
-Conteúdo genérico, sem nada de empresa.
 
 ## 1. O que muda numa fábrica de dados
 

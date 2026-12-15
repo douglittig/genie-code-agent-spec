@@ -7,9 +7,7 @@ updated_at: 2026-12-14
 
 # Handoff: fábrica agêntica de dados com Genie Code CLI e UI
 
-**↑** [fabrica-agentica/](MAPA.md) · base: [guia de convergências](guia-convergencias.md), [esboço Databricks](esboco-databricks.md), [visão executiva](visao-executiva.md) *(apague esta linha na cópia)*
-
-> **Como usar.** Este arquivo é autossuficiente: o Genie Code não vê o vault nem as fontes. Copie para o repositório da fábrica como `docs/fabrica/HANDOFF.md`, apague a linha de navegação acima e coloque o `AGENTS.md` do Apêndice A na raiz. Troque cada `<placeholder>` pelo nome real só no ambiente de destino. Do ambiente de destino volta para cá só achado genérico (seção 11).
+**↑** [fabrica-agentica/](MAPA.md) · base: [guia de convergências](guia-convergencias.md), [esboço Databricks](esboco-databricks.md), [visão executiva](visao-executiva.md)
 
 ---
 
@@ -149,7 +147,7 @@ Rodar na UI ou no CLI, um de cada vez, com prompt mínimo, num job de teste. Cad
 
 ## 8. Plano em degraus
 
-Cada degrau só começa quando o anterior passou no aceite e tem custo medido. Os números de aceite são proposta inicial; o Douglas ajusta antes de começar.
+Cada degrau só começa quando o anterior passou no aceite e tem custo medido. Os números de aceite são proposta inicial, a revisar antes de começar.
 
 ### Degrau 0 · Preparação
 
