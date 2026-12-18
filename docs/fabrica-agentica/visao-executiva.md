@@ -1,8 +1,8 @@
 ---
 name: "Fábrica de software agêntica — visão executiva"
-description: "Uma página para liderança técnica: o que é a fábrica agêntica, onde as fontes concordam, como fica no Databricks, PoC em 4 degraus, riscos e métricas"
+description: "Uma página para liderança técnica: o que é a fábrica agêntica, onde as fontes concordam, como fica no Databricks, linha de base e PoC em degraus, riscos e métricas"
 tipo: resumo-executivo
-updated_at: 2026-12-14
+updated_at: 2026-12-18
 ---
 
 # Fábrica de software agêntica: visão executiva
@@ -37,7 +37,7 @@ A falha também vem do dado (schema que mudou na origem, carga atrasada) e pode 
 
 - **Orquestração:** Lakeflow Jobs, disparado por issue no Jira ou por um job que lê as tabelas `system.*`.
 - **Execução:** tarefa Genie Code no job para triagem, implementação e juiz, guiada pelas skills do framework SDD (o framework de spec-driven development open source, [genie-code-agent-spec](https://github.com/douglittig/genie-code-agent-spec)); o `sdd-gates`, pacote de validação desse framework, valida cada saída.
-- **Segurança:** dois jobs com dois service principals, porque no Lakeflow Jobs a identidade (*Run as*) vale para o job inteiro. O do agente só enxerga o catálogo de dev e grava um patch. O de entrega só lê o patch e abre o PR. Humano aprova PR e deploy.
+- **Segurança:** jobs separados, com um service principal por papel, porque no Lakeflow Jobs a identidade (*Run as*) vale para o job inteiro. O do agente só enxerga o catálogo de dev e grava um patch. O de entrega só lê o patch e abre o PR. Humano aprova PR e deploy.
 - **Medição:** `system.billing.usage` dá o custo, desde que a tarefa de job apareça com uma origem identificável (só a do CLI está documentada; confirmar no degrau 1). Uma tabela própria registra veredito e retrabalho.
 
 | Peça | Estado em 14/12/2026 |
@@ -49,16 +49,25 @@ A falha também vem do dado (schema que mudou na origem, carga atrasada) e pode 
 | Tarefa Genie Code em DABs ou API | Não existe: só pela UI |
 | Push e PR pela tarefa Genie Code | Não testado |
 
-## PoC em 4 degraus
+## PoC em degraus
+
+Antes do primeiro agente, medir. De 1 a 3 meses de um time-piloto, por etapa (plano, spec, build, CI, review, release, manutenção). Acelerar uma etapa só leva a fila para a seguinte: com o agente escrevendo código, o trabalho costuma parar no review. A etapa que mais espera decide a ordem dos degraus.
 
 | Degrau | O que faz | O que prova | Escreve? |
 |---|---|---|---|
+| 0. Linha de base | Tempo por etapa, dono da etapa que mais espera, meta de velocidade e de qualidade, classes de risco (exploração, rotina, crítica) | Onde o trabalho espera e o ponto de comparação | Não |
 | 1. Triagem | Agente lê a issue e devolve diagnóstico em JSON validado; comenta no Jira | Contrato e custo por execução | Não altera código nem dado |
+| S. Revisor em sombra (se o gargalo for review) | Agente revisa os PRs do time e grava o veredito, sem comentar nem bloquear | Se ele pega o que o time pega | Não |
 | 2. Detecção | Job determinístico vigia falha, duração e custo; fora da faixa, chama a triagem e abre issue | Loop de entrada sem humano | Não altera código nem dado |
 | 3. Implementação pequena | Agente em dev → juiz → patch → outro job abre o PR → humano aprova | Separação de identidades e qualidade do juiz | Só em dev |
 | 4. Entrega | Deploy por CI, medição pós-deploy, rollback ensaiado, score de risco ordenando a fila | Fábrica fim a fim, medida | Produção, com humano |
 
-Cada degrau só começa quando o anterior tem custo e retrabalho medidos.
+Cada degrau só começa quando o anterior tem custo e retrabalho medidos. Todo agente que decide ou julga passa por três fases: à mão, sombra (roda sem agir e é comparado com o time) e automatizado; na PoC nenhum sai da sombra. Depois de 30 dias em produção, a decisão sai de duas métricas:
+
+| | Revert não subiu | Revert subiu |
+|---|---|---|
+| **Bateu a meta de velocidade** | Levar a mais um time | Escrever testes para os bugs que passaram |
+| **Não bateu** | Rever o gargalo | Voltar para a sombra |
 
 ## Riscos principais
 
@@ -71,6 +80,7 @@ Cada degrau só começa quando o anterior tem custo e retrabalho medidos.
 
 ## Como medir o sucesso
 
+- **Velocidade:** tempo da etapa que mais espera, contra a linha de base.
 - **Custo por mudança entregue**, não por sessão.
 - **Retrabalho:** rodadas do juiz e correções depois do PR.
 - **Taxa de merge sem arrependimento:** PR aprovado sem incidente nem rollback em 30 dias (o conceito é do Eno Reyes, da Factory; a janela de 30 dias é nossa). É ela que libera, ou não, mais autonomia.
@@ -81,7 +91,8 @@ O desenho usa a tarefa Genie Code nativa porque dado, lineage e permissões já 
 
 ## Próximo passo
 
-Degrau 1, triagem só leitura:
-- **Precisa de:** workspace com catálogo de dev, dois service principals, um projeto Jira com label de disparo e um lote de issues reais pequenas.
+Degrau 0, linha de base, e depois o degrau 1, triagem só leitura:
+- **Precisa de:** um time-piloto com 1 a 3 meses de histórico no Jira e nos PRs, um patrocinador e um dono para a etapa que mais espera; workspace com catálogo de dev, um service principal por papel, um projeto Jira com label de disparo e um lote de issues reais pequenas.
 - **Primeiro experimento:** confirmar o que a tarefa Genie Code faz no repositório (push, PR), com quais grants, e como o custo aparece em `system.billing.usage`.
-- **Sai do degrau quando:** o JSON passa no `sdd-gates` de forma estável e o custo por triagem é conhecido.
+- **Sai do degrau 0 quando:** a etapa que mais espera tem dono, as metas de velocidade e de qualidade estão escritas e a ordem dos degraus está decidida.
+- **Sai do degrau 1 quando:** o JSON passa no `sdd-gates` de forma estável, o custo por triagem é conhecido e a triagem do agente foi comparada com a humana.
