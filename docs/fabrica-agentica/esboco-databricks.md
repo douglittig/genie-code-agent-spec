@@ -2,7 +2,7 @@
 name: "Fábrica de software agêntica no Databricks — esboço v2"
 description: "Esboço da fábrica agêntica de dados no Databricks (Lakeflow Jobs + tarefa Genie Code + sdd-gates), revisado com as 13 convergências do guia; peças, fluxo, PoC em degraus e riscos a testar"
 tipo: esboco
-updated_at: 2026-12-14
+updated_at: 2026-12-18
 ---
 
 # Fábrica de software agêntica no Databricks: esboço v2
@@ -87,15 +87,22 @@ Adaptação das 5 categorias da Warp:
 
 Baixo, médio ou alto. Nos dois primeiros degraus todo PR passa por humano; o score só ordena a fila de revisão.
 
+Por cima do score fica a classe de risco do time ([artigo da Anthropic de 17/12](sdlc-ai-native-por-onde-comecar.md)): exploração, rotina e crítica, separadas por um engenheiro sênior e pelo dono do controle a partir de mudanças recentes. O artigo também mostra um classificador achando mudança arriscada; na fábrica, a lista é escrita por humanos e o agente não classifica. Em dados, crítica inclui schema, PII, grant e escrita destrutiva sem histórico, e nunca segue automático. O score diz a ordem; a classe diz quanto o humano revisa.
+
 ## 5. Medir a própria fábrica
 
 - **Custo por mudança**, a partir de `system.billing.usage` e dos traces.
 - **Retrabalho**: rodadas do juiz e correções depois do PR (Factory: medir correção, não sessões).
 - **Taxa de merge sem arrependimento**: PR aprovado que não gerou incidente nem rollback em 30 dias. O conceito é do Eno; a janela de 30 dias é nossa.
 - **Evals do SDD**: 20–50 pedidos reais com resultado aceito. Rodam no CI quando muda uma skill ou um gate (Anthropic). Todo incidente vira um eval novo.
+- **Velocidade contra a linha de base**: tempo da etapa que mais espera, medido de 1 a 3 meses antes do degrau 1. Uma meta de velocidade e uma de qualidade (a taxa de merge sem arrependimento) são escritas antes de começar, para a velocidade não vir de baixar a régua.
 
 ## 6. PoC em degraus, do menos ao mais autônomo
 
+0. **Linha de base.**
+   - Tempo de cada etapa (plan, design, build, CI, review, release, maintain) de um time-piloto, de 1 a 3 meses, do Jira, do histórico de PR e do deploy.
+   - A etapa que mais espera ganha dono e decide a ordem: se for review, um revisor em sombra (lê os PRs do time e grava o veredito, sem comentar nem bloquear) entra antes das faixas de controle; se for build e teste, a implementação vem antes das faixas; se for CI ou release, a etapa vai para a plataforma, porque nenhum degrau a encurta.
+   - Classes de risco escritas e um eval set inicial de incidentes, reverts e bugs que o review deixou passar.
 1. **Triagem só leitura.**
    - Job → Genie Code devolve o diagnóstico em JSON → `sdd-gates` valida → comentário no Jira.
    - Prova o contrato e mede o custo desde o dia 1.
@@ -106,11 +113,18 @@ Baixo, médio ou alto. Nos dois primeiros degraus todo PR passa por humano; o sc
    - Ninguém escreve nada.
 3. **Implementação S com duas identidades e juiz.**
    - Job A (agente em dev → juiz em sessão limpa → patch no volume) → Job B (SP-entrega abre o PR) → humano aprova.
+   - O veredito do juiz é comparado com o do humano: o aprovado não tira nenhuma revisão, e cada reprovado é conferido pelo humano no patch.
    - Os evals do SDD entram no CI.
 4. **Entrega e medição.**
    - Deploy por CI e DABs, medição pós-deploy e rollback ensaiado.
    - Score de risco ordenando a fila.
    - Testar o ZeroOps em Beta, sabendo que ele roda com a config de um usuário, não de SP.
+
+Todo agente que decide ou julga passa por três fases: à mão, sombra e automatizado; na PoC nenhum sai da sombra. Depois de 30 dias em produção, cada degrau é julgado contra a linha de base, em quatro casos:
+- bateu a velocidade e o revert não subiu: levar a mais um time;
+- bateu a velocidade e o revert subiu: escrever testes para os bugs que passaram;
+- não bateu e o revert não subiu: rever o gargalo;
+- não bateu e o revert subiu: voltar para a sombra.
 
 ## 7. Riscos a testar antes de prometer
 
