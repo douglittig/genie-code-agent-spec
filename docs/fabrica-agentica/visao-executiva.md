@@ -36,7 +36,7 @@ A falha também vem do dado (schema que mudou na origem, carga atrasada) e pode 
 ## Como fica no Databricks
 
 - **Orquestração:** Lakeflow Jobs, disparado por issue no Jira ou por um job que lê as tabelas `system.*`.
-- **Execução:** tarefa Genie Code no job para triagem, implementação e juiz, guiada pelas skills do framework SDD (o framework de spec-driven development open source, [genie-code-agent-spec](https://github.com/douglittig/genie-code-agent-spec)); o `sdd-gates`, pacote de validação desse framework, valida cada saída.
+- **Execução:** tarefa Genie Code no job para triagem, implementação e juiz, guiada pelas skills do framework SDD (spec-driven development, [genie-code-agent-spec](https://github.com/douglittig/genie-code-agent-spec)). Dois tipos de gate: os notebooks `fabrica/gate_*.py`, de Git fixado num commit, validam o JSON de cada tarefa, refazem as provas e conferem caminhos e hash; o `sdd-gates`, pacote do framework, valida os artefatos do SDD (spec e tasks).
 - **Segurança:** jobs separados, com um service principal por papel, porque no Lakeflow Jobs a identidade (*Run as*) vale para o job inteiro. O do agente só enxerga o catálogo de dev e grava um patch. O de entrega só lê o patch e abre o PR. Humano aprova PR e deploy.
 - **Medição:** `system.billing.usage` dá o custo, desde que a tarefa de job apareça com uma origem identificável (só a do CLI está documentada; confirmar no degrau 1). Uma tabela própria registra veredito e retrabalho.
 
@@ -80,7 +80,7 @@ Cada degrau só começa quando o anterior tem custo e retrabalho medidos. Todo a
 
 ## Como medir o sucesso
 
-- **Velocidade:** tempo da etapa que mais espera, contra a linha de base.
+- **Velocidade:** dias de issue criada a PR mesclado (mediana e p85), contra a linha de base. É de ponta a ponta porque acelerar uma etapa só leva a fila para a seguinte; o tempo da etapa que mais espera fica como meta de etapa, para saber onde agir.
 - **Custo por mudança entregue**, não por sessão.
 - **Retrabalho:** rodadas do juiz e correções depois do PR.
 - **Taxa de merge sem arrependimento:** PR aprovado sem incidente nem rollback em 30 dias (o conceito é do Eno Reyes, da Factory; a janela de 30 dias é nossa). É ela que libera, ou não, mais autonomia.
@@ -95,4 +95,4 @@ Degrau 0, linha de base, e depois o degrau 1, triagem só leitura:
 - **Precisa de:** um time-piloto com 1 a 3 meses de histórico no Jira e nos PRs, um patrocinador e um dono para a etapa que mais espera; workspace com catálogo de dev, um service principal por papel, um projeto Jira com label de disparo e um lote de issues reais pequenas.
 - **Primeiro experimento:** confirmar o que a tarefa Genie Code faz no repositório (push, PR), com quais grants, e como o custo aparece em `system.billing.usage`.
 - **Sai do degrau 0 quando:** a etapa que mais espera tem dono, as metas de velocidade e de qualidade estão escritas e a ordem dos degraus está decidida.
-- **Sai do degrau 1 quando:** o JSON passa no `sdd-gates` de forma estável, o custo por triagem é conhecido e a triagem do agente foi comparada com a humana.
+- **Sai do degrau 1 quando:** o JSON passa no gate de contrato (`fabrica/gate_contrato.py`) em pelo menos 19 de 20 issues, o custo por triagem é conhecido e a triagem do agente foi comparada com a humana.
