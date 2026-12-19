@@ -80,7 +80,7 @@ Cada degrau só começa quando o anterior tem custo e retrabalho medidos. Todo a
 
 ## Como medir o sucesso
 
-- **Velocidade:** tempo da etapa que mais espera, contra a linha de base.
+- **Velocidade:** dias de issue criada a PR mesclado (mediana e p85), contra a linha de base. É de ponta a ponta porque acelerar uma etapa só leva a fila para a seguinte; o tempo da etapa que mais espera fica como meta de etapa, para saber onde agir.
 - **Custo por mudança entregue**, não por sessão.
 - **Retrabalho:** rodadas do juiz e correções depois do PR.
 - **Taxa de merge sem arrependimento:** PR aprovado sem incidente nem rollback em 30 dias (o conceito é do Eno Reyes, da Factory; a janela de 30 dias é nossa). É ela que libera, ou não, mais autonomia.

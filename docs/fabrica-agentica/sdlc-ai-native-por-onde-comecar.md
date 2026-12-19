@@ -36,7 +36,7 @@ Engenharia, segurança, produto e release precisam do mesmo alvo, senão cada um
 
 **Uma métrica de velocidade e uma de qualidade.** A de qualidade garante que a velocidade não veio de baixar a régua. Nos diagramas do artigo, o exemplo é uma mudança de 20 dias que deve passar a sair em 15, sem subir a taxa de revert. O time do Claude Code mirou PR mesclado com no máximo uma pessoa envolvida, autor incluído; de junho a setembro, os PRs mesclados mais que dobraram e a parcela revertida caiu mais de 40% (número autodeclarado). A Intercom usou PRs mesclados por pessoa de R&D e downtime por mudança que quebrou.
 
-- **Na fábrica:** a qualidade já tem métrica, a taxa de merge sem arrependimento em 30 dias ([visão executiva](visao-executiva.md)). Falta escolher a de velocidade. A candidata natural é issue aberta → PR mesclado, lida do Jira e do histórico de PR. Custo por mudança entregue fica como terceira linha, porque em dados ele pesa.
+- **Na fábrica:** a qualidade já tem métrica, a taxa de merge sem arrependimento em 30 dias ([visão executiva](visao-executiva.md)). A de velocidade é issue criada → PR mesclado, em dias (mediana e p85), lida do Jira e do histórico de PR; a regra completa está no [handoff, degrau 0](handoff-genie-code.md). Custo por mudança entregue fica como terceira linha, porque em dados ele pesa.
 
 **Três classes de risco.** Um engenheiro sênior e o dono do controle classificam mudanças recentes, com justificativa:
 

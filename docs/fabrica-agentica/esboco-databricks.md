@@ -95,7 +95,7 @@ Por cima do score fica a classe de risco do time ([artigo da Anthropic de 17/12]
 - **Retrabalho**: rodadas do juiz e correções depois do PR (Factory: medir correção, não sessões).
 - **Taxa de merge sem arrependimento**: PR aprovado que não gerou incidente nem rollback em 30 dias. O conceito é do Eno; a janela de 30 dias é nossa.
 - **Evals do SDD**: 20–50 pedidos reais com resultado aceito. Rodam no CI quando muda uma skill ou um gate (Anthropic). Todo incidente vira um eval novo.
-- **Velocidade contra a linha de base**: tempo da etapa que mais espera, medido de 1 a 3 meses antes do degrau 1. Uma meta de velocidade e uma de qualidade (a taxa de merge sem arrependimento) são escritas antes de começar, para a velocidade não vir de baixar a régua.
+- **Velocidade contra a linha de base**: dias de issue criada a PR mesclado (mediana e p85), medidos de 1 a 3 meses antes do degrau 1. O tempo da etapa que mais espera fica como meta de etapa, para saber onde agir. Uma meta de velocidade e uma de qualidade (a taxa de merge sem arrependimento) são escritas antes de começar, para a velocidade não vir de baixar a régua.
 
 ## 6. PoC em degraus, do menos ao mais autônomo
 
