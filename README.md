@@ -382,7 +382,7 @@ Skills ficam na **raiz do repositório** — cada skill é uma pasta com `SKILL.
 | [`databricks-dbsql`](databricks-dbsql/) | Databricks SQL: SQL warehouses, SQL scripting, stored procedures e performance tuning |
 | [`databricks-genie-migrate`](databricks-genie-migrate/) | Conversão de código SQL para o Databricks pelas APIs do Genie Migrate: projetos, arquivos em lote, resultados e reconversão com skills de conversão do usuário |
 | [`databricks-iceberg`](databricks-iceberg/) | Apache Iceberg no Databricks: Managed Iceberg, Uniform, Iceberg REST Catalog e interop |
-| [`databricks-lakeflow-connect`](databricks-lakeflow-connect/) | Ingestão gerenciada com Lakeflow Connect (Salesforce, Workday, ServiceNow, SQL Server, CDC de Postgres/MySQL) |
+| [`databricks-lakeflow-connect`](databricks-lakeflow-connect/) | Ingestão gerenciada com Lakeflow Connect de bancos de dados (SQL Server, PostgreSQL, MySQL, Oracle) para o Unity Catalog, por CDC ou por query |
 | [`databricks-lakeflow-connect-saas`](databricks-lakeflow-connect-saas/) | Ingestão com Lakeflow Connect de apps SaaS (Salesforce, Workday, ServiceNow, SharePoint, Jira e mais de 70 outros), Kafka e RabbitMQ para o Unity Catalog |
 | [`databricks-metric-views`](databricks-metric-views/) | Metric views no Unity Catalog: KPIs e métricas de negócio padronizadas em YAML |
 | [`databricks-pipelines`](databricks-pipelines/) | Lakeflow Spark Declarative Pipelines (antigo DLT): batch e streaming em Python/SQL, Auto CDC |
