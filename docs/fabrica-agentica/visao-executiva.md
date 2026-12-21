@@ -59,7 +59,7 @@ Antes do primeiro agente, medir. De 1 a 3 meses de um time-piloto, por etapa (pl
 | 1. Triagem | Agente lê a issue e devolve diagnóstico em JSON validado; comenta no Jira | Contrato e custo por execução | Não altera código nem dado |
 | S. Revisor em sombra (se o gargalo for review) | Agente revisa os PRs do time e grava o veredito, sem comentar nem bloquear | Se ele pega o que o time pega | Não |
 | 2. Detecção | Job determinístico vigia falha, duração e custo; fora da faixa, chama a triagem e abre issue | Loop de entrada sem humano | Não altera código nem dado |
-| 3. Implementação pequena | Agente em dev → juiz → patch → outro job abre o PR → humano aprova | Separação de identidades e qualidade do juiz | Só em dev |
+| 3. Spec e implementação | Um tamanho por vez: Médio, Pequeno, Grande, Complexo. Agente escreve a spec e, no Grande e no Complexo, o plano e o design; humano aprova cada um num PR. Depois, agente em dev → juiz → patch → outro job abre o PR → humano aprova | Aprovação que o agente não forja, separação de identidades e qualidade do juiz | Só em dev |
 | 4. Entrega | Deploy por CI, medição pós-deploy, rollback ensaiado, score de risco ordenando a fila | Fábrica fim a fim, medida | Produção, com humano |
 
 Cada degrau só começa quando o anterior tem custo e retrabalho medidos. Todo agente que decide ou julga passa por três fases: à mão, sombra (roda sem agir e é comparado com o time) e automatizado; na PoC nenhum sai da sombra. Depois de 30 dias em produção, a decisão sai de duas métricas:

@@ -67,6 +67,31 @@ Usar como base para próximas sessões de trabalho.
 
 ---
 
+### 8. Gate `provas` e Build no formato novo
+**Contexto:** O `sdd_gates` confere que cada critério tem uma prova escrita, mas não roda a prova. `sdd-build`, `sdd-ship` e `sdd-iterate` ainda seguem o formato antigo e não encaixam no fluxo.
+**O que falta:**
+- Gate `provas`: roda os `Run` e as provas soltas no commit atual e procura a linha esperada.
+- `sdd-build`: rodar `--executar` antes da primeira mudança (hoje cita `--aprovado`, e no Médio não cita gate) e `provas` no fim de cada task.
+- `sdd-ship`: aceitar o Médio, que não tem DESIGN, e arquivar o TASKS.
+- `sdd-iterate`: incluir o TASKS na cascata DEFINE → TASKS → DESIGN → código.
+**Origem:** Revisão da v2 — 2026-12-21. Pré-requisito da fábrica (handoff, degrau 3).
+
+---
+
+### 9. Aprovação que o agente não consegue forjar
+**Contexto:** A aprovação é uma linha de texto que o próprio agente grava. Testado no `sdd_gates` 0.4.0: o gate passa com um critério alterado depois da aprovação, sem versão nova, e com uma frase de aprovação inventada.
+**O que falta:** O gate receber a aprovação de fora (PR aprovado e mesclado) com o hash do artefato, e reprovar conteúdo diferente do aprovado. No uso interativo, ao menos gravar e conferir o hash.
+**Origem:** Revisão da v2 — 2026-12-21. Handoff, D14.
+
+---
+
+### 10. Pasta `fabrica/`
+**Contexto:** O código genérico da fábrica agêntica nasce neste repo (handoff, D15 e Apêndice B), só com `<placeholder>` e exemplos fictícios.
+**O que falta:** Criar a pasta, incluir `fabrica` em `NON_SKILL_DIRS` no `driver.py` do validador e na árvore do `CLAUDE.md`, `AGENTS.md` e README, e montar o degrau 1.
+**Origem:** Decisão de 2026-12-21.
+
+---
+
 ## Concluídos
 
 | Item | Sessão |
