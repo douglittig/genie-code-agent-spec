@@ -52,18 +52,22 @@ description: |
 ### Relacionamentos entre Documentos
 
 ```text
-DEFINE ────► DESIGN ────► CÓDIGO
-   │            │            │
-   ▼            ▼            ▼
-Mudança     Pode precisar Pode precisar
-aqui        de atualiz.   de rebuild
+Grande e Complexo:  DEFINE ──► TASKS ──► DESIGN ──► CÓDIGO
+Médio:              DEFINE (com as provas) ──────► CÓDIGO
 ```
+
+Cada seta é uma dependência: o de baixo foi escrito sobre uma versão aprovada do de cima. Mudou um
+artefato aprovado: versão nova no Histórico de revisões, Status "Em revisão" e aprovação nova, com
+hash novo (`sdd_gates hash`). Os gates reprovam o de baixo enquanto ele citar a versão antiga ou o
+de cima estiver com hash diferente do aprovado.
 
 ### Matriz de Cascata
 
 | Mudança Em | Cascata Para | Exemplo |
 |------------|--------------|---------|
-| DEFINE | DESIGN | Novo requisito → Adicionar componente |
+| DEFINE | TASKS | Critério novo ou alterado → task e prova para ele; o plano passa a citar a versão nova do DEFINE |
+| DEFINE (Médio) | Provas do DEFINE, CÓDIGO | Critério alterado → prova alterada na mesma versão nova; o Build roda `--executar` de novo |
+| TASKS | DESIGN | Task nova ou quebrada → componente ligado a ela |
 | DESIGN | CÓDIGO | Novo arquivo → Criar via build |
 | DESIGN | CÓDIGO | Arquivo removido → Deletar arquivo |
 
@@ -103,6 +107,15 @@ aqui        de atualiz.   de rebuild
 2. Para cada documento downstream, verificar se a mudança o afeta
 3. Calcular requisitos de cascata
 4. Apresentar opções ao usuário
+
+**Cascatas DEFINE → TASKS** (Grande e Complexo):
+
+| Mudança no DEFINE | Impacto no TASKS |
+|-------------------|------------------|
+| Critério novo | Task que o cobre, com teste, e prova em `## Provas` |
+| Critério alterado | Teste e prova da task revistos; a linha DEFINE da Identificação cita a versão nova |
+| Critério removido | Task e prova saem, ou ficam se cobrem outro critério |
+| Qualquer mudança | Versão nova do TASKS e aprovação nova (`@sdd-po`); `sdd_gates tasks` verde |
 
 **Cascatas DEFINE → DESIGN:**
 

@@ -190,14 +190,21 @@ cada uma, e **pare**. É a primeira parada humana do contrato de execução.
 
 ## Passo 8 — Gravar a aprovação
 
-Quando o usuário aprovar, grave na seção Aprovação a versão aprovada e as palavras dele:
+Quando o usuário aprovar, calcule o hash da spec como ela está nesse momento:
 
-```markdown
-**Aprovado**: 2026-11-02 — v1.2 — usuário: "pode seguir com essa spec"
+```bash
+cd <raiz do projeto> && PYTHONPATH=<gates> python3 -m sdd_gates hash docs/specs/DEFINE_{FEATURE}.md
 ```
 
-A versão é a última do Histórico de revisões. Aprovar não cria versão nova. Nunca grave uma
-aprovação que ele não deu. Depois rode o gate com `--aprovado`:
+Grave na seção Aprovação a versão aprovada, as palavras dele e o hash:
+
+```markdown
+**Aprovado**: 2026-11-02 — v1.2 — usuário: "pode seguir com essa spec" — sha256: 3f9a0c4be21d7a55
+```
+
+A versão é a última do Histórico de revisões. Aprovar não cria versão nova, e mudar o Status para
+"Aprovado" não muda o hash. Nunca grave uma aprovação que ele não deu, e nunca recalcule o hash
+depois de mudar a spec: mudou, é versão nova e aprovação nova. Depois rode o gate com `--aprovado`:
 
 ```bash
 cd <raiz do projeto> && PYTHONPATH=<gates> python3 -m sdd_gates define docs/specs/DEFINE_{FEATURE}.md --aprovado
@@ -215,7 +222,8 @@ cd <raiz do projeto> && PYTHONPATH=<gates> python3 -m sdd_gates define docs/spec
 
 Se a spec mudar depois de aprovada: versão nova no Histórico de revisões, Status "Em revisão" e
 aprovação nova (`@sdd-iterate`). A aprovação antiga fica no arquivo como texto simples, sem o
-negrito. O gate `--aprovado` reprova aprovação de uma versão que não é a última.
+negrito. O gate `--aprovado` reprova aprovação de uma versão que não é a última e spec com hash
+diferente do aprovado.
 
 ---
 

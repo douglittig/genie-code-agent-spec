@@ -172,14 +172,16 @@ Diga se o Jira vai receber as histórias (há `jira_key`) ou não.
 
 ## Passo 8 — Gravar a aprovação
 
-Quando o usuário aprovar, grave na seção Aprovação a versão e as palavras dele:
+Quando o usuário aprovar, rode `PYTHONPATH=<gates> python3 -m sdd_gates hash docs/planning/TASKS_{FEATURE}.md`
+e grave na seção Aprovação a versão, as palavras dele e o hash:
 
 ```markdown
-**Aprovado**: 2026-11-02 — v1.0 — usuário: "plano aprovado"
+**Aprovado**: 2026-11-02 — v1.0 — usuário: "plano aprovado" — sha256: 8c21e07f9ab43d10
 ```
 
 A versão é a última do Histórico de revisões; aprovar não cria versão. Nunca grave uma aprovação
-que ele não deu. Depois rode o gate com `--aprovado` e copie a última linha para o state.
+que ele não deu, e nunca recalcule o hash depois de mudar o plano. Depois rode o gate com
+`--aprovado` e copie a última linha para o state.
 
 ## Passo 9 — Jira (só com `jira_key`)
 

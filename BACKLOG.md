@@ -67,27 +67,16 @@ Usar como base para próximas sessões de trabalho.
 
 ---
 
-### 8. Gate `provas` e Build no formato novo
-**Contexto:** O `sdd_gates` confere que cada critério tem uma prova escrita, mas não roda a prova. `sdd-build`, `sdd-ship` e `sdd-iterate` ainda seguem o formato antigo e não encaixam no fluxo.
-**O que falta:**
-- Gate `provas`: roda os `Run` e as provas soltas no commit atual e procura a linha esperada.
-- `sdd-build`: rodar `--executar` antes da primeira mudança (hoje cita `--aprovado`, e no Médio não cita gate) e `provas` no fim de cada task.
-- `sdd-ship`: aceitar o Médio, que não tem DESIGN, e arquivar o TASKS.
-- `sdd-iterate`: incluir o TASKS na cascata DEFINE → TASKS → DESIGN → código.
-**Origem:** Revisão da v2 — 2026-12-21. Pré-requisito da fábrica (handoff, degrau 3).
-
----
-
 ### 9. Aprovação que o agente não consegue forjar
-**Contexto:** A aprovação é uma linha de texto que o próprio agente grava. Testado no `sdd_gates` 0.4.0: o gate passa com um critério alterado depois da aprovação, sem versão nova, e com uma frase de aprovação inventada.
-**O que falta:** O gate receber a aprovação de fora (PR aprovado e mesclado) com o hash do artefato, e reprovar conteúdo diferente do aprovado. No uso interativo, ao menos gravar e conferir o hash.
+**Contexto:** A aprovação é uma linha de texto que o próprio agente grava. Testado no `sdd_gates` 0.4.0: o gate passava com um critério alterado depois da aprovação, sem versão nova, e com uma frase de aprovação inventada. Na 0.5.0, a linha leva o hash do conteúdo, e o gate pega a mudança sem versão nova.
+**O que falta:** A frase inventada. No uso interativo, só um hook ou um registro fora do alcance do agente resolve (item 7). Na fábrica, a aprovação é o PR mesclado, conferido pelo Job B (handoff, D14, degrau 3).
 **Origem:** Revisão da v2 — 2026-12-21. Handoff, D14.
 
 ---
 
 ### 10. Fábrica: degraus 2, 3, 4 e S
 **Contexto:** `fabrica/` já tem o degrau 0 (roteiro, SQL, kit de experimentos, linha de base) e o degrau 1 (Job A, Job B, triagem). Os degraus seguintes dependem do resultado dos experimentos E1 a E14 e da linha de base, que decide a ordem (D12).
-**O que falta:** Com os experimentos registrados: `gate_artefato`, redator, executor, `gate_provas`, juiz e o Job B que abre PR (degrau 3), e depois detecção (2), entrega e medição (4) e revisor em sombra (S), na ordem que a linha de base indicar. Pré-requisitos no `sdd-gates`: itens 8 e 9.
+**O que falta:** Com os experimentos registrados: `gate_artefato`, redator, executor, `gate_provas`, juiz e o Job B que abre PR (degrau 3), e depois detecção (2), entrega e medição (4) e revisor em sombra (S), na ordem que a linha de base indicar. O gate `provas` e o hash da aprovação já estão no `sdd-gates` 0.5.0; quem aprovou vem do PR (D14).
 **Origem:** Decisão de 2026-12-21.
 
 ---
@@ -102,4 +91,5 @@ Usar como base para próximas sessões de trabalho.
 | Guia `docs/bitbucket-mcp-guide.md` criado (Atlassian Rovo MCP + Genie Code) | 2026-04-28 |
 | Créditos ao AgentSpec (`THIRD_PARTY_NOTICES.md`) e PDFs de referência trocados por links | 2026-11-02 |
 | Sync migrado para `databricks/databricks-agent-skills` (ai-dev-kit parou de distribuir skills na v0.2.0; sync falhava desde 31/08), poda de skills removidas, licença Databricks repassada | 2026-11-02 |
+| Gate `provas`, hash na aprovação, `sdd-build` com `--executar` e `provas`, Ship do Médio e TASKS na cascata (`sdd_gates` 0.5.0) | 2026-12-21 |
 | Pasta `fabrica/` com o degrau 0 (preparação, experimentos, linha de base) e o degrau 1 (triagem só leitura) | 2026-12-21 |

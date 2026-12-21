@@ -92,7 +92,7 @@ Prova: {run unit | tests/unit/test_x.py::test_r1_1_o_que_confere PASSED}
 ## Aprovação
 
 <!-- Preenchido só quando o usuário aprovar o plano, com as palavras dele e a versão aprovada:
-     **Aprovado**: AAAA-MM-DD — v1.0 — usuário: "palavras do usuário"
+     **Aprovado**: AAAA-MM-DD — v1.0 — usuário: "palavras do usuário" — sha256: <saída de `sdd_gates hash`>
      Aprovar não cria versão. Gravar as chaves do Jira depois também não. -->
 
 ## Histórico de revisões
