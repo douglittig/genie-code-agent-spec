@@ -195,7 +195,7 @@ Criar o PR via `gh pr create` usando o template [`pr-template.md`](pr-template.m
 
 ## Passo 7 — PR Review
 
-> **Placeholder corporativo** — processo a ser lapidado com regras específicas da empresa.
+> **Placeholder do time** — processo a ser lapidado com as regras do time.
 
 Por padrão, aplicar:
 
@@ -217,7 +217,7 @@ Por padrão, aplicar:
 
 | Arquivo | Conteúdo |
 |---------|---------|
-| [`pr-template.md`](pr-template.md) | Template base de PR (placeholder corporativo) |
+| [`pr-template.md`](pr-template.md) | Template base de PR (placeholder do time) |
 | `@sdd-define` | Áreas cinzentas para ideias vagas (Passo 0) |
 | `@sdd-code-reviewer` | Auto-review antes de PR (Passo 4) |
 

@@ -90,7 +90,7 @@ cd /tmp && PYTHONPATH=/Workspace/Users/<você>/sdd-gates/gates python3 -m sdd_ga
 
 `selftest: OK` quer dizer que os gates reprovam o que devem reprovar. As skills procuram o folder nesses dois lugares; se estiver em outro, o agente pergunta e grava o caminho no state da feature.
 
-> **Fora do Genie Code** (Claude Code, CI, máquina local), instale como pacote: `pip install "git+https://github.com/douglittig/genie-code-agent-spec@main#subdirectory=gates"`. Empresas que distribuem bibliotecas por Volume do Unity Catalog ou PyPI interno podem gerar um wheel com `python -m build gates`.
+> **Fora do Genie Code** (Claude Code, CI, máquina local), instale como pacote: `pip install "git+https://github.com/douglittig/genie-code-agent-spec@main#subdirectory=gates"`. Quem distribui bibliotecas por Volume do Unity Catalog ou PyPI interno pode gerar um wheel com `python -m build gates`.
 
 ---
 

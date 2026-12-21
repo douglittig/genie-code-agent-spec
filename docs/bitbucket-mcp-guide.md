@@ -15,7 +15,7 @@ O Atlassian Rovo MCP Server suporta **apenas Bitbucket Cloud**.
 | Bitbucket Data Center | ❌ Não suportado |
 | Bitbucket Server | ❌ Não suportado |
 
-**Se sua empresa usa Bitbucket Data Center ou Server, esta integração não está disponível hoje.**
+**Se você usa Bitbucket Data Center ou Server, esta integração não está disponível hoje.**
 Registre a necessidade com a Atlassian via feedback/roadmap. Ver também `BACKLOG.md` item 6.
 
 Requisito adicional: a workspace do Bitbucket Cloud deve estar **vinculada a uma Organização Atlassian**.
@@ -104,7 +104,7 @@ O Atlassian Rovo MCP expõe ferramentas para todos os produtos Atlassian habilit
 
 4. Copiar o token gerado — **ele só é exibido uma vez**
 
-5. Guardar o token de forma segura (gerenciador de senhas corporativo)
+5. Guardar o token de forma segura (gerenciador de senhas)
 
 ---
 

@@ -50,7 +50,7 @@ resumido. Por isso o rascunho nasce **antes** da primeira pergunta.
 ## Passo 1 — Juntar as fontes
 
 - **Confluence:** use **só** `confluence_get_page` na URL que o usuário deu, e nas subpáginas
-  diretas dela. **Nunca** `confluence_search`: busca em toda a empresa traz página errada.
+  diretas dela. **Nunca** `confluence_search`: busca no Confluence inteiro traz página errada.
   Registre cada página lida na seção Fontes.
 - **Pedido no chat, notas, e-mail:** copie as frases do usuário que viram requisito. Elas são a
   origem na rastreabilidade.

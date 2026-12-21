@@ -313,7 +313,7 @@ print(json.dumps(resultado, indent=2, ensure_ascii=False, default=str))
 # MAGIC
 # MAGIC ---
 # MAGIC
-# MAGIC ### Resultados (05/11/2026 UTC, Genie Code Agent mode, cluster clássico `1012-142245-i6uz92nv`, DBR 17.3)
+# MAGIC ### Resultados (05/11/2026 UTC, Genie Code Agent mode, cluster clássico `<id do cluster>`, DBR 17.3)
 # MAGIC
 # MAGIC Shell do agente: cwd `/Workspace/Users/<você>`, Python 3.12.3 em `/local_disk0/.ephemeral_nfs/envs/pythonEnv-5754fd95-…`.
 # MAGIC
@@ -328,7 +328,7 @@ print(json.dumps(resultado, indent=2, ensure_ascii=False, default=str))
 # MAGIC | --- | --- | --- | --- | --- | --- |
 # MAGIC | J.1 | `e_local`, `local[1]` | 1 | 7 s | `test_passa ERROR`, `test_falha ERROR` | `Py4JSecurityException: Constructor public org.apache.spark.SparkConf(boolean) is not whitelisted` (o subprocesso herda `PYSPARK_GATEWAY_PORT/SECRET` e cai no gateway Py4J do cluster, que tem whitelist) |
 # MAGIC | J.2 | `f_connect`, `DATABRICKS_SERVERLESS_COMPUTE_ID=auto` | 1 | 16 s | `test_passa PASSED`, `test_falha FAILED` (`DIFFERENT_ROWS`) | nenhum: **serve** |
-# MAGIC | J.3 | `f_connect`, `DATABRICKS_CLUSTER_ID=1012-142245-i6uz92nv` | 1 | 13 s | `test_passa ERROR`, `test_falha ERROR` | `KeyError: 'SPARK_REMOTE'`: `DatabricksSession._from_sdkconfig` → `validate_session_with_sdk` → `WorkspaceClient` → `_make_dbutils` → `databricks.sdk.runtime` → `dbruntime/UserNamespaceInitializer.getOrCreate`, que lê `SPARK_REMOTE` |
+# MAGIC | J.3 | `f_connect`, `DATABRICKS_CLUSTER_ID=<id do cluster>` | 1 | 13 s | `test_passa ERROR`, `test_falha ERROR` | `KeyError: 'SPARK_REMOTE'`: `DatabricksSession._from_sdkconfig` → `validate_session_with_sdk` → `WorkspaceClient` → `_make_dbutils` → `databricks.sdk.runtime` → `dbruntime/UserNamespaceInitializer.getOrCreate`, que lê `SPARK_REMOTE` |
 # MAGIC
 # MAGIC Variações extras (fora do roteiro, para isolar a causa):
 # MAGIC * J.1 também sem `PYSPARK_GATEWAY_PORT/SECRET`: ERROR, `PermissionError: [Errno 13] Permission denied: '/databricks/spark/./bin/spark-submit'`. Spark local não serve neste cluster.

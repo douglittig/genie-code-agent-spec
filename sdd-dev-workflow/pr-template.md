@@ -1,7 +1,7 @@
 # PR Template
 
-> **Placeholder corporativo** — preencher com campos obrigatórios da empresa antes de usar em produção.
-> Ver BACKLOG.md item 1: "PR template corporativo".
+> **Placeholder do time** — preencher com os campos obrigatórios do time antes de usar em produção.
+> Ver BACKLOG.md item 1: "PR Template do Time".
 
 ---
 

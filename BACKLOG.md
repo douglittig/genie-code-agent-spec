@@ -7,15 +7,15 @@ Usar como base para próximas sessões de trabalho.
 
 ## Em Aberto
 
-### 1. PR Template Corporativo
+### 1. PR Template do Time
 **Contexto:** O arquivo `sdd-dev-workflow/pr-template.md` é um placeholder genérico.
-**O que falta:** Definir campos obrigatórios conforme regras da empresa (ex: campo de ticket, aprovadores, checklist de segurança específico).
+**O que falta:** Definir campos obrigatórios conforme as regras do time (ex: campo de ticket, aprovadores, checklist de segurança específico).
 **Origem:** Sessão de criação da skill `sdd-dev-workflow`.
 
 ---
 
-### 2. PR Review Rules Corporativas
-**Contexto:** O Passo 7 do `sdd-dev-workflow` tem um placeholder "a ser lapidado com regras da empresa".
+### 2. PR Review Rules do Time
+**Contexto:** O Passo 7 do `sdd-dev-workflow` tem um placeholder "a ser lapidado com regras do time".
 **O que falta:** Definir quem revisa, SLA de review, gates obrigatórios (aprovações mínimas, checks de CI), e se há ferramentas específicas (ex: SonarQube, Checkov).
 **Origem:** Sessão de criação da skill `sdd-dev-workflow`.
 
@@ -38,13 +38,13 @@ Usar como base para próximas sessões de trabalho.
 ### 5. Estrutura de AGENTS.md para Asset Bundles Multi-Time
 **Contexto:** O plano é ter um repositório centralizado (com `AGENTS.md` raiz) e repositórios por time/projeto (cada um com seu `AGENTS.md`).
 **O que falta:** Definir como a hierarquia vai funcionar: quais instruções ficam no repo centralizado vs. no repo do time, como evitar conflito/redundância, e como o Genie Code resolve quando encontra múltiplos `AGENTS.md` ao caminhar na árvore de diretórios do Databricks Workspace.
-**Origem:** Discussão sobre estratégia de instruções personalizadas para ambiente corporativo sem Claude Code.
+**Origem:** Discussão sobre estratégia de instruções personalizadas para ambiente sem Claude Code.
 
 ---
 
 ### 6. Atlassian MCP — Suporte a Bitbucket Data Center / Server
 **Contexto:** O Atlassian Rovo MCP Server suporta apenas Bitbucket **Cloud**. Bitbucket Data Center e Server não têm suporte hoje.
-**O que falta:** Se a empresa usar Bitbucket Data Center, acompanhar roadmap da Atlassian ou avaliar alternativa via MCP customizado (Databricks App expondo API do Bitbucket DC).
+**O que falta:** Para quem usa Bitbucket Data Center, acompanhar roadmap da Atlassian ou avaliar alternativa via MCP customizado (Databricks App expondo API do Bitbucket DC).
 **Referência:** `docs/bitbucket-mcp-guide.md`
 **Origem:** Pesquisa de viabilidade MCP para sdd-dev-workflow — 2026-04-28.
 
