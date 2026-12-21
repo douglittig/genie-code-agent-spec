@@ -1,13 +1,15 @@
 ---
-name: "Fábrica de software agêntica no Databricks — esboço v2"
+name: "Fábrica agêntica de dados no Databricks — esboço v2"
 description: "Esboço da fábrica agêntica de dados no Databricks (Lakeflow Jobs + tarefa Genie Code + sdd-gates), revisado com as 13 convergências do guia; peças, fluxo, PoC em degraus e riscos a testar"
 tipo: esboco
-updated_at: 2026-12-18
+updated_at: 2026-12-21
 ---
 
-# Fábrica de software agêntica no Databricks: esboço v2
+# Fábrica agêntica de dados no Databricks: esboço v2
 
 **↑** [fabrica-agentica/](MAPA.md) · régua: [guia de convergências](guia-convergencias.md) · fontes: [kb/fontes-fabrica-agentica/](../../assets/documentation/fabrica-agentica/)
+
+**Nome:** as fontes chamam de fábrica de software. Aqui o que passa pela linha é mudança em dado (pipeline, tabela, contrato), por isso fábrica agêntica de dados.
 
 **De onde vem:** a v1 saiu da [live da TLC](../../assets/documentation/fabrica-agentica/tlc-live-02-fabrica-agentica-resumo.md). Esta v2 passa a v1 pelas 13 convergências do guia.
 
@@ -18,6 +20,8 @@ updated_at: 2026-12-18
 - detecção determinística que dispara a fábrica;
 - score de risco adaptado para dados;
 - medição de retrabalho.
+
+**Do [Kiro](kiro-fabrica-estavel-1000-prs.md) (21/12):** achado do juiz só bloqueia com local, evidência, gatilho e consequência; a entrega confere que todo gate esperado rodou, não só que nenhum reprovou; o executor faz só a mudança que os critérios pedem, e o resto vira follow-up. Detalhe no [handoff](handoff-genie-code.md) (D5, D6 e D7).
 
 ## 1. O que muda numa fábrica de dados
 
@@ -37,7 +41,7 @@ O "validar o comportamento, não o patch" do guia (convergência 4) vira, em dad
 | 2 | Triagem e spec por risco | Tarefa Genie Code de triagem devolve `{sinal\|ruído, tamanho S/M/L/C, diagnóstico}` | L/C volta para o Define interativo | Montar |
 | 3 | Contrato | `{{tasks.x.output.response}}` → tarefa Python com `sdd-gates` validando o JSON | `sdd-gates` | ✅ existe |
 | 4 | Prova no comportamento | DABs em `dev` + expectations/pytest + shallow clone da tabela de produção, criado por um job de preparo (o SP-agente não ganha `USE CATALOG` na produção) | Provas do SDD | DABs e expectations GA; shallow clone em UC é Public Preview |
-| 5 | Juiz separado | 2ª tarefa Genie Code com a skill de review, **sessão limpa e sem a autoria no prompt**; devolve `{veredito, hash}`, no máximo 3 rodadas. Roda sempre, porque é barato (uma chamada de review) | Verifier | Montar |
+| 5 | Juiz separado | 2ª tarefa Genie Code com a skill de review, **sessão limpa e sem a autoria no prompt**; devolve `{veredito, hash}`, no máximo 3 rodadas. Achado só bloqueia com local, evidência, gatilho e consequência; o resto é aviso. Roda sempre, porque é barato (uma chamada de review) | Verifier | Montar |
 | 6 | Regra determinística | Checks fixos no `sdd-gates` e expectations; erro que aparece 2× vira regra da skill ou do gate | Skills em `.assistant/skills` | Parcial |
 | 7 | Fonte única | Repo (spec, plano, decisões) + Confluence upstream/downstream + Unity Catalog (lineage) | Fontes do SDD | Parcial |
 | 8 | Fábrica como código | DABs definem o Job B (entrega), os jobs de medição e de faixas de controle, o pacote `sdd-gates` e as permissões. O Job A, que tem as tarefas Genie Code, fica na UI | — | ⚠️ A tarefa Genie Code não entra em DABs, Jobs API nem SDK. Testar: `bundle deploy` sobre esse job apaga a tarefa? export/import da definição funciona? |
@@ -60,11 +64,11 @@ Jira (label)  ·  job de faixas de controle (system.*)  ·  ZeroOps (Beta)
 [2 Triagem]   Genie Code (SP-agente, só leitura) → JSON contrato
 [3 Gate]      sdd-gates valida o contrato ── falhou → comenta no Jira, para
 [4 Roteador]  If/else: S/M segue | L/C → humano (Define interativo)
-[5 Executor]  Genie Code + skills SDD → código + provas em dev → patch num volume
+[5 Executor]  Genie Code + skills SDD → só o que os critérios pedem + provas em dev → patch num volume
 [6 Gate]      sdd-gates: provas presentes? raio de ação? score de risco
 [7 Juiz]      Genie Code em sessão limpa, sem autoria → {veredito, hash} (≤3 rodadas)
 ── Job B · Run as SP-entrega, disparado pelo fim do Job A ──
-[8 Entrega]   lê o patch → abre PR → humano aprova → CI/DABs → mede em 30 min → ok ou rollback
+[8 Entrega]   todo gate esperado rodou? → lê o patch → abre PR → humano aprova → CI/DABs → mede em 30 min → ok ou rollback
         └── cada etapa grava em fabrica.execucoes (custo, veredito, retrabalho) → painel
 ```
 

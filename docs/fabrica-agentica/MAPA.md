@@ -1,13 +1,13 @@
 ---
-name: "MAPA — Fábrica de software agêntica"
-description: "Estudo da fábrica de software agêntica (ideia #29): guia de convergências das fontes primárias e esboço aplicado ao Databricks"
+name: "MAPA — Fábrica agêntica de dados"
+description: "Estudo da fábrica agêntica de dados (ideia #29): guia de convergências das fontes primárias, que falam em fábrica de software, e esboço aplicado ao Databricks"
 tipo: mapa
-updated_at: 2026-12-18
+updated_at: 2026-12-21
 ---
 
-# Fábrica de software agêntica
+# Fábrica agêntica de dados
 
-Trilha de estudo da ideia #29 do banco de ideias, o desafio de estudo para 2027. As fontes primárias (texto integral de terceiros) ficam em [assets/documentation/fabrica-agentica/](../../assets/documentation/fabrica-agentica/), cópia local fora do git (`.gitignore`).
+Trilha de estudo da ideia #29 do banco de ideias, o desafio de estudo para 2027. As fontes falam em fábrica de software; a nossa é de dados, e o nome segue isso. As fontes primárias (texto integral de terceiros) ficam em [assets/documentation/fabrica-agentica/](../../assets/documentation/fabrica-agentica/), cópia local fora do git (`.gitignore`).
 
 | Arquivo | Para quê |
 |---|---|
@@ -18,3 +18,4 @@ Trilha de estudo da ideia #29 do banco de ideias, o desafio de estudo para 2027.
 | [handoff-genie-code.md](handoff-genie-code.md) | Guia para construir a fábrica num workspace corporativo com Genie Code CLI e UI: regras R1–R13, decisões D1–D13, 4 service principals (5 com o degrau S), experimentos E1–E12 com condição de parada, linha de base por etapa, degraus 0–4 e S (revisor em sombra) com aceite, três fases (à mão, sombra, automatizado) e matriz de 30 dias, schemas, prompts-modelo, segurança. Vai para o repo da fábrica como `docs/fabrica/HANDOFF.md`, sem a linha de navegação, com o `AGENTS.md` do Apêndice A na raiz; os `<placeholder>` só viram nome real lá, e de lá volta só achado genérico (seção 11) |
 | [esboco-databricks.md](esboco-databricks.md) | O esboço v2 da fábrica no Databricks, revisado pelo guia: peças, fluxo, score de risco, PoC em degraus e riscos a testar |
 | [sdlc-ai-native-por-onde-comecar.md](sdlc-ai-native-por-onde-comecar.md) | Síntese do artigo da Anthropic de 17/12, par do *AI-native SDLC playbook*: pré-requisitos, meta de velocidade × qualidade, 3 classes de risco, achar o gargalo, piloto em modo sombra, matriz de 30 dias, e o encaixe de cada ponto na fábrica |
+| [kiro-fabrica-estavel-1000-prs.md](kiro-fabrica-estavel-1000-prs.md) | Síntese do post do Kiro Crew (26/10): confiança vinda de teste, os 5 estágios do review, veredito único PR Readiness, revisores por papel e por família de modelo, definição de bloqueio, loop `prepare-pr`, freio de over-engineering e checagens depois do merge, com o que converge e o que diverge da fábrica |

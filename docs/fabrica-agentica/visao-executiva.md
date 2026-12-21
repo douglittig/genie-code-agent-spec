@@ -1,11 +1,11 @@
 ---
-name: "Fábrica de software agêntica — visão executiva"
+name: "Fábrica agêntica de dados — visão executiva"
 description: "Uma página para liderança técnica: o que é a fábrica agêntica, onde as fontes concordam, como fica no Databricks, linha de base e PoC em degraus, riscos e métricas"
 tipo: resumo-executivo
-updated_at: 2026-12-18
+updated_at: 2026-12-21
 ---
 
-# Fábrica de software agêntica: visão executiva
+# Fábrica agêntica de dados: visão executiva
 
 **↑** [fabrica-agentica/](MAPA.md) · detalhe: [guia de convergências](guia-convergencias.md) e [esboço Databricks](esboco-databricks.md)
 
