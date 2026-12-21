@@ -1,8 +1,8 @@
 # Decision Guide — Padrões Arquiteturais do Time
 
 > **Este arquivo é de propriedade do time de engenharia.**
-> É aqui que o time documenta suas decisões arquiteturais padronizadas, restrições
-> corporativas, políticas de PII e orientações técnicas que o `@sdd-staff-engineer`
+> É aqui que o time documenta suas decisões arquiteturais padronizadas, restrições,
+> políticas de PII e orientações técnicas que o `@sdd-staff-engineer`
 > deve seguir em TODA discussão arquitetural.
 >
 > **Preencha este arquivo antes de usar a skill `@sdd-staff-engineer` em produção.**
@@ -60,7 +60,7 @@
 
 ## 3. Políticas de PII e Dados Sensíveis [PREENCHER]
 
-> **Esta seção é crítica.** Documente as políticas de PII do time/empresa.
+> **Esta seção é crítica.** Documente as políticas de PII do time.
 > O `@sdd-staff-engineer` usará isto para classificar campos e definir controles.
 
 ### Classificação de dados

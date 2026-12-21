@@ -42,7 +42,7 @@ assets/                  # cópias locais de referência — gitignored (links n
 
 > **Limites do ambiente:** foram medidos nos notebooks de `tools/` (resultados no fim de `teste_build_genie_code.py` e `teste_build_genie_code_2.py`) e aplicados no `sdd-workflow/PROVAS.md`. Ler antes de mudar como um gate ou um teste roda no Genie Code.
 
-> **Arquivos de instrução paralelos:** [`CLAUDE.md`](CLAUDE.md) (Claude Code) e [`AGENTS.md`](AGENTS.md) (Genie Code) cobrem o mesmo conteúdo para dois agentes. Ao editar um, **atualizar o outro** para mantê-los em sincronia; a seção Comandos fica só aqui, porque o Genie Code não executa scripts dentro de `.assistant/skills`. [`BACKLOG.md`](BACKLOG.md) rastreia trabalho adiado (placeholders corporativos, skills futuras) — consultar antes de começar trabalho novo em `sdd-dev-workflow`/`sdd-code-reviewer`.
+> **Arquivos de instrução paralelos:** [`CLAUDE.md`](CLAUDE.md) (Claude Code) e [`AGENTS.md`](AGENTS.md) (Genie Code) cobrem o mesmo conteúdo para dois agentes. Ao editar um, **atualizar o outro** para mantê-los em sincronia; a seção Comandos fica só aqui, porque o Genie Code não executa scripts dentro de `.assistant/skills`. [`BACKLOG.md`](BACKLOG.md) rastreia trabalho adiado (placeholders do time, skills futuras) — consultar antes de começar trabalho novo em `sdd-dev-workflow`/`sdd-code-reviewer`.
 
 ## Agent Skills (raiz do repositório)
 

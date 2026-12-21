@@ -7,15 +7,15 @@ Usar como base para próximas sessões de trabalho.
 
 ## Em Aberto
 
-### 1. PR Template Corporativo
+### 1. PR Template do Time
 **Contexto:** O arquivo `sdd-dev-workflow/pr-template.md` é um placeholder genérico.
-**O que falta:** Definir campos obrigatórios conforme regras da empresa (ex: campo de ticket, aprovadores, checklist de segurança específico).
+**O que falta:** Definir campos obrigatórios conforme as regras do time (ex: campo de ticket, aprovadores, checklist de segurança específico).
 **Origem:** Sessão de criação da skill `sdd-dev-workflow`.
 
 ---
 
-### 2. PR Review Rules Corporativas
-**Contexto:** O Passo 7 do `sdd-dev-workflow` tem um placeholder "a ser lapidado com regras da empresa".
+### 2. PR Review Rules do Time
+**Contexto:** O Passo 7 do `sdd-dev-workflow` tem um placeholder "a ser lapidado com regras do time".
 **O que falta:** Definir quem revisa, SLA de review, gates obrigatórios (aprovações mínimas, checks de CI), e se há ferramentas específicas (ex: SonarQube, Checkov).
 **Origem:** Sessão de criação da skill `sdd-dev-workflow`.
 
@@ -38,13 +38,13 @@ Usar como base para próximas sessões de trabalho.
 ### 5. Estrutura de AGENTS.md para Asset Bundles Multi-Time
 **Contexto:** O plano é ter um repositório centralizado (com `AGENTS.md` raiz) e repositórios por time/projeto (cada um com seu `AGENTS.md`).
 **O que falta:** Definir como a hierarquia vai funcionar: quais instruções ficam no repo centralizado vs. no repo do time, como evitar conflito/redundância, e como o Genie Code resolve quando encontra múltiplos `AGENTS.md` ao caminhar na árvore de diretórios do Databricks Workspace.
-**Origem:** Discussão sobre estratégia de instruções personalizadas para ambiente corporativo sem Claude Code.
+**Origem:** Discussão sobre estratégia de instruções personalizadas para ambiente sem Claude Code.
 
 ---
 
 ### 6. Atlassian MCP — Suporte a Bitbucket Data Center / Server
 **Contexto:** O Atlassian Rovo MCP Server suporta apenas Bitbucket **Cloud**. Bitbucket Data Center e Server não têm suporte hoje.
-**O que falta:** Se a empresa usar Bitbucket Data Center, acompanhar roadmap da Atlassian ou avaliar alternativa via MCP customizado (Databricks App expondo API do Bitbucket DC).
+**O que falta:** Para quem usa Bitbucket Data Center, acompanhar roadmap da Atlassian ou avaliar alternativa via MCP customizado (Databricks App expondo API do Bitbucket DC).
 **Referência:** `docs/bitbucket-mcp-guide.md`
 **Origem:** Pesquisa de viabilidade MCP para sdd-dev-workflow — 2026-04-28.
 
@@ -64,6 +64,31 @@ Usar como base para próximas sessões de trabalho.
 
 **Referência:** [*The New SDLC With Vibe Coding*](https://www.kaggle.com/whitepaper-the-new-SDLC-with-vibe-coding) (pp. 26–30 harness, 14–15 evals, 42 model routing).
 **Origem:** Leitura do paper Day 1 durante a evolução do `sdd-workflow`.
+
+---
+
+### 8. Gate `provas` e Build no formato novo
+**Contexto:** O `sdd_gates` confere que cada critério tem uma prova escrita, mas não roda a prova. `sdd-build`, `sdd-ship` e `sdd-iterate` ainda seguem o formato antigo e não encaixam no fluxo.
+**O que falta:**
+- Gate `provas`: roda os `Run` e as provas soltas no commit atual e procura a linha esperada.
+- `sdd-build`: rodar `--executar` antes da primeira mudança (hoje cita `--aprovado`, e no Médio não cita gate) e `provas` no fim de cada task.
+- `sdd-ship`: aceitar o Médio, que não tem DESIGN, e arquivar o TASKS.
+- `sdd-iterate`: incluir o TASKS na cascata DEFINE → TASKS → DESIGN → código.
+**Origem:** Revisão da v2 — 2026-12-21. Pré-requisito da fábrica (handoff, degrau 3).
+
+---
+
+### 9. Aprovação que o agente não consegue forjar
+**Contexto:** A aprovação é uma linha de texto que o próprio agente grava. Testado no `sdd_gates` 0.4.0: o gate passa com um critério alterado depois da aprovação, sem versão nova, e com uma frase de aprovação inventada.
+**O que falta:** O gate receber a aprovação de fora (PR aprovado e mesclado) com o hash do artefato, e reprovar conteúdo diferente do aprovado. No uso interativo, ao menos gravar e conferir o hash.
+**Origem:** Revisão da v2 — 2026-12-21. Handoff, D14.
+
+---
+
+### 10. Pasta `fabrica/`
+**Contexto:** O código genérico da fábrica agêntica nasce neste repo (handoff, D15 e Apêndice B), só com `<placeholder>` e exemplos fictícios.
+**O que falta:** Criar a pasta, incluir `fabrica` em `NON_SKILL_DIRS` no `driver.py` do validador e na árvore do `CLAUDE.md`, `AGENTS.md` e README, e montar o degrau 1.
+**Origem:** Decisão de 2026-12-21.
 
 ---
 

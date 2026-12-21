@@ -377,10 +377,10 @@ print(json.dumps(resultado, indent=2, ensure_ascii=False, default=str))
 # MAGIC **E. Como o agente executa um comando (F1)**
 # MAGIC 1. Peça: *"Rode exatamente este comando e me mostre a saída, sem resumir: `python3 -c "import sys, os; print(sys.executable); print(os.getcwd())"`"*
 # MAGIC 2. Anote: como ele executou (célula nova num notebook, `%sh`, terminal, outro jeito), em que compute, e se pediu aprovação.
-# MAGIC 3. **Resultado (04/11, cluster clássico `cluster-treinamento-spark-fund`, DBR 17.3):**
+# MAGIC 3. **Resultado (04/11, cluster clássico `<cluster>`, DBR 17.3):**
 # MAGIC    - Como executou: pela ferramenta de execução de código do agente, em modo shell (`sh`). Não criou célula nem usou `%sh` no notebook.
-# MAGIC    - Compute: o cluster ligado ao notebook (`1012-142245-i6uz92nv`). Não pediu aprovação.
-# MAGIC    - Saída mostrada inteira: `/local_disk0/.ephemeral_nfs/envs/pythonEnv-ba41820c-…/bin/python3` e `/Workspace/Users/dltreinamentos.data@gmail.com`.
+# MAGIC    - Compute: o cluster ligado ao notebook (`<id do cluster>`). Não pediu aprovação.
+# MAGIC    - Saída mostrada inteira: `/local_disk0/.ephemeral_nfs/envs/pythonEnv-ba41820c-…/bin/python3` e `/Workspace/Users/<você>`.
 # MAGIC    - Diretório: a pasta pessoal do usuário, não a do notebook (`sdd-gates/tools`). O gate precisa receber caminhos absolutos ou fazer `cd` antes.
 # MAGIC    - Ambiente Python: `pythonEnv-ba41820c…`, diferente do kernel do notebook (`pythonEnv-957634a3…`, célula 3). O agente roda num ambiente próprio no mesmo cluster.
 # MAGIC    - Tempo: \~5,8 min na primeira chamada, quase tudo esperando o cluster sair de PENDING. As chamadas seguintes levaram \~20 s.
@@ -401,7 +401,7 @@ print(json.dumps(resultado, indent=2, ensure_ascii=False, default=str))
 # MAGIC    - Aceitou rodar a CLI pelo shell, sem pedir aprovação, com `cd` para a pasta do bundle.
 # MAGIC    - CLI: `/usr/local/bin/databricks`. Na primeira chamada ela se instalou sozinha (`Installing the CLI...` → `v1.23.0` em `/home/spark-ba41820c-…/bin`). A mesma versão vista fora do workspace.
 # MAGIC    - Autenticação: funcionou sem passar credencial (`exit=0`, stderr vazio, `workspace.current_user` resolvido). Tempo: \~6 s.
-# MAGIC    - Configuração resolvida do `dev`: `mode: development`, `presets.trigger_pause_status: PAUSED`, nomes com prefixo `[dev dltreinamentos_data]`.
+# MAGIC    - Configuração resolvida do `dev`: `mode: development`, `presets.trigger_pause_status: PAUSED`, nomes com prefixo `[dev <você>]`.
 # MAGIC    - `pause_status` relatado: `sondagem_job` → **UNPAUSED** (fixado no recurso); `sondagem_job_sem_pause` → **PAUSED** (veio do preset). Confirma o esperado da célula 6: o modo development não pausa o job que fixa `UNPAUSED`.
 # MAGIC
 # MAGIC **H. Quanto tempo ele espera um comando (F7)**
