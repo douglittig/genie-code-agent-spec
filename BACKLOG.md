@@ -85,9 +85,9 @@ Usar como base para próximas sessões de trabalho.
 
 ---
 
-### 10. Pasta `fabrica/`
-**Contexto:** O código genérico da fábrica agêntica nasce neste repo (handoff, D15 e Apêndice B), só com `<placeholder>` e exemplos fictícios.
-**O que falta:** Criar a pasta, incluir `fabrica` em `NON_SKILL_DIRS` no `driver.py` do validador e na árvore do `CLAUDE.md`, `AGENTS.md` e README, e montar o degrau 1.
+### 10. Fábrica: degraus 2, 3, 4 e S
+**Contexto:** `fabrica/` já tem o degrau 0 (roteiro, SQL, kit de experimentos, linha de base) e o degrau 1 (Job A, Job B, triagem). Os degraus seguintes dependem do resultado dos experimentos E1 a E14 e da linha de base, que decide a ordem (D12).
+**O que falta:** Com os experimentos registrados: `gate_artefato`, redator, executor, `gate_provas`, juiz e o Job B que abre PR (degrau 3), e depois detecção (2), entrega e medição (4) e revisor em sombra (S), na ordem que a linha de base indicar. Pré-requisitos no `sdd-gates`: itens 8 e 9.
 **Origem:** Decisão de 2026-12-21.
 
 ---
@@ -102,3 +102,4 @@ Usar como base para próximas sessões de trabalho.
 | Guia `docs/bitbucket-mcp-guide.md` criado (Atlassian Rovo MCP + Genie Code) | 2026-04-28 |
 | Créditos ao AgentSpec (`THIRD_PARTY_NOTICES.md`) e PDFs de referência trocados por links | 2026-11-02 |
 | Sync migrado para `databricks/databricks-agent-skills` (ai-dev-kit parou de distribuir skills na v0.2.0; sync falhava desde 31/08), poda de skills removidas, licença Databricks repassada | 2026-11-02 |
+| Pasta `fabrica/` com o degrau 0 (preparação, experimentos, linha de base) e o degrau 1 (triagem só leitura) | 2026-12-21 |

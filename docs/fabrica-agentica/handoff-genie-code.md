@@ -51,8 +51,9 @@ Sinal: issue no Jira com label <label_fabrica>  ·  job de faixas de controle (s
    Serverless. Notebooks dos gates vêm de Git remoto fixado num commit (SHA): o agente
    não alcança esse código. Cada gate termina com dbutils.notebook.exit(<json>)
 [1 Entrada]   valida issue_id (regex) e fase (lista fechada) · lê a issue com token só
-              leitura · sanitiza e trunca o texto · grava task value issue_texto · checa
-              duplicada e limite · da 2ª fase em diante, exige o artefato anterior na main
+              leitura · sanitiza e trunca o texto · grava task value issue_texto · da 2ª fase
+              em diante, exige o artefato anterior na main · duplicada e limite ficam com
+              max_concurrent_runs e fila do Job A
 [2 Triagem]   só no 1º run da issue. Genie Code (só leitura) → JSON {sinal, tamanho,
               diagnostico, criterios, ...}
 [3 Gate]      valida contra fabrica/schemas/triagem.json → exit(json)
@@ -144,14 +145,14 @@ Todos os tamanhos passam pela fábrica. O agente escreve e prova; quem decide é
 | D10 | Saída de rede restrita por network policy de egress, com allowlist só do domínio do Jira; o Job B, o job de faixas e o `fabrica-linha-base` rodam em compute clássico, sem agente, e por isso o Git e o CI não entram na allowlist. Se o E9 mostrar que o checkout do gate de Git remoto precisa do host do Git no serverless, liberar só o host do provedor de Git e repetir o `curl` do E9 contra um repo de terceiros; se ele for alcançável no mesmo host, o dono de segurança aceita ou não o risco por escrito; Job A e Job S só em serverless; dependências dos gates por wheel em `<volume_deps>` (o agente só lê) ou pelo ambiente base, nunca `pip install` da internet; o Job B usa dependências próprias, fixadas no bundle; web search do Genie Code desligada no workspace | Dado real + auto-approve + injeção + `curl` = risco de vazamento. A policy é objeto de conta, vale para todo o serverless do workspace e só o account admin mexe: pede **workspace dedicado à fábrica** ou política negociada com o admin |
 | D11 | Os gates do SDD (`sdd-gates`) rodam de um 2º Git Folder com `PYTHONPATH`, nunca de `.assistant/skills` nem `pip install git+…`; o `<sp_agente>` só lê essa pasta | O agente recusa as duas outras formas (testado em 02/11/2026) |
 | D12 | A ordem dos degraus sai da linha de base do degrau 0. O degrau 1 vem sempre primeiro: só lê e cria o contrato que os outros usam. Depois dele, pela etapa que mais espera: **Plan, Design ou Maintain** → 2, 3, 4 (padrão; o 2 é a detecção). **Build e teste** → 3, 2, 4. **Review** → S, 2, 3, 4. **CI ou release** → padrão, e a etapa vai para o dono da plataforma (seleção de testes, fila do CI, janela de deploy): nenhum degrau da fábrica encurta essas duas | Acelerar uma etapa só leva a fila para a seguinte: com o agente escrevendo código, o trabalho para no review e na evidência de release. Começar pela etapa que mais espera, com um time só |
-| D13 | A classe de risco (exploração, rotina, crítica) vem de `ambiente/classes.yml`, escrito por um engenheiro sênior e pelo dono do controle a partir de mudanças recentes, com justificativa; nunca do agente. Crítica inclui schema, PII, grant, escrita destrutiva sem histórico e os ativos listados, e nunca segue automático, seja qual for o tamanho: o gate para o run, e a feature vai para o SDD interativo, na UI. Em schema, crítico é alterar ou remover tabela ou coluna que já existe; tabela ou coluna nova pedida pela spec aprovada é rotina. Sem essa linha, quase toda feature M, L ou C seria crítica e a fábrica pararia nelas | Quem faz a mudança não decide quanto ela vai ser revisada; regra no gate vence instrução (R6) |
-| D14 | A aprovação de uma fase é o PR do artefato, aprovado e mesclado por alguém de `ambiente/aprovadores.yml`. O Job B confere pela API do Git quem aprovou, que não foi o autor do PR, e que o arquivo na `main` é o do commit aprovado; grava o hash em `execucoes`. A linha `**Aprovado**` do artefato não libera fase. A `main` do `<repo_projeto>` é protegida e exige revisão humana | Quem escreve a linha `**Aprovado**` é o próprio agente. Em 21/12, com o `sdd_gates` 0.4.0, o gate passou com um critério trocado depois da aprovação, sem versão nova, e com uma frase de aprovação inventada |
+| D13 | A classe de risco (exploração, rotina, crítica) vem de `ambiente/classes.json`, escrito por um engenheiro sênior e pelo dono do controle a partir de mudanças recentes, com justificativa; nunca do agente. Crítica inclui schema, PII, grant, escrita destrutiva sem histórico e os ativos listados, e nunca segue automático, seja qual for o tamanho: o gate para o run, e a feature vai para o SDD interativo, na UI. Em schema, crítico é alterar ou remover tabela ou coluna que já existe; tabela ou coluna nova pedida pela spec aprovada é rotina. Sem essa linha, quase toda feature M, L ou C seria crítica e a fábrica pararia nelas | Quem faz a mudança não decide quanto ela vai ser revisada; regra no gate vence instrução (R6) |
+| D14 | A aprovação de uma fase é o PR do artefato, aprovado e mesclado por alguém de `ambiente/aprovadores.json`. O Job B confere pela API do Git quem aprovou, que não foi o autor do PR, e que o arquivo na `main` é o do commit aprovado; grava o hash em `execucoes`. A linha `**Aprovado**` do artefato não libera fase. A `main` do `<repo_projeto>` é protegida e exige revisão humana | Quem escreve a linha `**Aprovado**` é o próprio agente. Em 21/12, com o `sdd_gates` 0.4.0, o gate passou com um critério trocado depois da aprovação, sem versão nova, e com uma frase de aprovação inventada |
 | D15 | O código genérico da fábrica nasce no repo do framework, na pasta `fabrica/`, ao lado das skills e do `gates/`. O `<repo_fabrica>` é um clone privado dele, numa versão fixada, mais a pasta `ambiente/` com os valores reais. Atualização só do framework para o clone; o clone nunca faz push para o framework | Skill, gate e fábrica mudam juntos: em repos separados sairiam de sincronia. Valor de ambiente nunca entra no repo público |
 | D16 | Ordem de liberação dos tamanhos no degrau 3: M, S, L, C, cada um com aceite próprio | M já tem spec, provas e gate num arquivo só, e a fase de spec não mexe em código: testa a aprovação por PR com o menor risco. L e C repetem as mesmas peças com mais fases |
 
 **Mesma versão nos dois lugares:** a cada troca de commit dos gates, o Git Folder `<git_folder_fabrica>`, de onde o agente lê `fabrica/schemas/`, é atualizado para o mesmo SHA; o gate rejeita JSON validado contra outra versão.
 
-**Dois tipos de gate:** `fabrica/gate_*.py` valida os contratos da fábrica (JSON das tarefas, provas, caminhos, hash). O `sdd-gates` valida os artefatos do SDD (spec, tasks, verificação) e é usado pelo redator e pelo executor durante o trabalho, e pelo `fabrica/gate_artefato.py`, que o roda fora do alcance do agente. **Pré-requisitos no `sdd-gates`, ainda não construídos:** o gate `provas`, que roda cada prova; e aceitar a aprovação vinda do PR (D14), porque hoje `define --aprovado` e o gate `tasks` leem a linha de texto.
+**Dois tipos de gate:** `fabrica/notebooks/gate_*.py` valida os contratos da fábrica (JSON das tarefas, provas, caminhos, hash). O `sdd-gates` valida os artefatos do SDD (spec, tasks, verificação) e é usado pelo redator e pelo executor durante o trabalho, e pelo `fabrica/notebooks/gate_artefato.py`, que o roda fora do alcance do agente. **Pré-requisitos no `sdd-gates`, ainda não construídos:** o gate `provas`, que roda cada prova; e aceitar a aprovação vinda do PR (D14), porque hoje `define --aprovado` e o gate `tasks` leem a linha de texto.
 
 ## 5. Discussão: o que pesou e onde as fontes divergem
 
@@ -176,7 +177,7 @@ Todos os tamanhos passam pela fábrica. O agente escreve e prova; quem decide é
 
 ## 7. Experimentos (o que não sabemos)
 
-Rodar na UI ou no CLI, um de cada vez, com prompt mínimo, num job de teste. Cada resultado vai para `ambiente/experimentos.md` com data, o que foi rodado e a evidência (link do run, saída, consulta). **Vale o run, o arquivo ou a tabela, não o que o agente diz.** E1, E2, E3, E7, E8, E9, E10 e E11 rodam no degrau 0 porque decidem a arquitetura; o E12 também, porque a linha de base depende dele. E13 e E14 rodam antes do degrau 3.
+Rodar na UI ou no CLI, um de cada vez, com prompt mínimo, num job de teste. Cada resultado vai para `ambiente/experimentos.md` com data, o que foi rodado e a evidência (link do run, saída, consulta). **Vale o run, o arquivo ou a tabela, não o que o agente diz.** E1, E2, E3, E7, E8, E9, E10 e E11 rodam no degrau 0 porque decidem a arquitetura; o E12 também, porque a linha de base depende dele. E13 e E14 rodam antes do degrau 3. Prompt, job de teste e notebook de cada um: [`fabrica/experimentos/`](../../fabrica/experimentos/README.md).
 
 | # | Pergunta | Como testar | Condição de parada / se falhar |
 |---|---|---|---|
@@ -218,6 +219,8 @@ Na PoC nenhum agente sai da sombra. Passar para automatizado é decisão do dono
 
 ### Degrau 0 · Preparação
 
+Passo a passo, com comandos e SQL: [`fabrica/degraus/0-preparacao.md`](../../fabrica/degraus/0-preparacao.md).
+
 | Ferramenta | Passo |
 |---|---|
 | Admin | Decidir com o account admin: workspace dedicado à fábrica ou policy de egress negociada (D10). Criar `<schema_sandbox>`, `<schema_clones>` e `fabrica` em `<catalogo_dev>`; Volume `<schema_sandbox>.patches`; `<volume_deps>` (escrita só do admin ou do CI); `<pasta_trabalho>`; os 4 SPs com os grants da seção 3; `<scope_leitura>` e `<scope_entrega>` com ACL só para o SP dono; `ALTER SCHEMA <catalogo_dev>.<schema_sandbox> DISABLE PREDICTIVE OPTIMIZATION` e o mesmo no `<schema_clones>`; wheel das dependências dos gates em `<volume_deps>`; desligar "Web search in Genie Code and Genie One" na página Previews |
@@ -225,7 +228,7 @@ Na PoC nenhum agente sai da sombra. Passar para automatizado é decisão do dono
 | UI | Rodar E1, E2, E3, E7, E8, E9, E11 |
 | Admin | Guardar no `<scope_entrega>` um token Git só leitura no `<repo_time>`; rodar o E12 |
 | CLI | Job `fabrica-linha-base` em DABs, *Run as* `<sp_entrega>`, target `fabrica`; o deploy pelo CI a partir da `main` é montado aqui, no degrau 0, e o Job B usa o mesmo caminho no degrau 1: lê 1 a 3 meses de um time-piloto no Jira, nos PRs, no CI e nos deploys e grava por etapa (tabela abaixo) em `fabrica.linha_base` (seção 9.3) |
-| Admin | Nomear os donos: patrocinador (decide as prioridades), product owner das intents, tech lead que escreve o `REVIEW.md`, segurança, plataforma e release manager. Um engenheiro sênior e o dono do controle escrevem `ambiente/classes.yml` (D13) |
+| Admin | Nomear os donos: patrocinador (decide as prioridades), product owner das intents, tech lead que escreve o `REVIEW.md`, segurança, plataforma e release manager. Um engenheiro sênior e o dono do controle escrevem `ambiente/classes.json` (D13) |
 | CLI | Eval set inicial em `ambiente/evals/`: pelo menos 10 casos tirados de incidentes, reverts, fix-forwards e bugs que o review deixou passar, cada um confirmado por quem conhece o código |
 
 | Etapa | Medir de… até… | Fonte |
@@ -244,13 +247,15 @@ Na PoC nenhum agente sai da sombra. Passar para automatizado é decisão do dono
 - **Termina no merge** porque CI e release são da plataforma e nenhum degrau os encurta. Mesclado → produção continua medido na tabela acima.
 - **O tempo da etapa que mais espera** vira meta de etapa: diz onde agir, não se a fábrica deu certo.
 
-**Aceite:** os nove experimentos registrados com evidência; nenhuma condição de parada aberta; CI do repo rodando `pytest` e fazendo o deploy do target `fabrica`; em `ambiente/decisoes.md`, a etapa que mais espera, o dono dela, a meta de velocidade (issue criada → PR mesclado, com o alvo da mediana e a fração de PR sem chave), a de qualidade (taxa de merge sem arrependimento em 30 dias) e a ordem dos degraus (D12).
+**Aceite:** os nove experimentos registrados com evidência; nenhuma condição de parada aberta; CI do repo rodando os testes da fábrica e fazendo o deploy do target `fabrica`; em `ambiente/decisoes.md`, a etapa que mais espera, o dono dela, a meta de velocidade (issue criada → PR mesclado, com o alvo da mediana e a fração de PR sem chave), a de qualidade (taxa de merge sem arrependimento em 30 dias) e a ordem dos degraus (D12).
 
 ### Degrau 1 · Triagem só leitura
 
+Passo a passo: [`fabrica/degraus/1-triagem.md`](../../fabrica/degraus/1-triagem.md). O ID e o commit do Job A ficam no bloco `job_a` de `ambiente/variaveis.json`, preenchido num commit depois do que o Job A fixa, e só mudam por PR; num parâmetro de job, qualquer `run-now` os sobrescreveria. Run duplicado e limite saíram da tarefa de entrada: ficam com `max_concurrent_runs` e a fila do Job A, e cada comentário leva a marca do seu run.
+
 | Ferramenta | Passo |
 |---|---|
-| CLI | Notebooks `fabrica/entrada.py` (regex do `issue_id` `^[A-Z][A-Z0-9]+-\d+$`, leitura da issue, sanitização, truncar em 8.000 caracteres, task value `issue_texto`) e `fabrica/gate_contrato.py` (termina com `dbutils.notebook.exit`); `fabrica/schemas/triagem.json`; testes com 10 JSONs válidos e 10 inválidos; commit fixado |
+| CLI | Notebooks `fabrica/notebooks/entrada.py` (regex do `issue_id` `^[A-Z][A-Z0-9]+-\d+$`, leitura da issue, sanitização, truncar em 8.000 caracteres, task value `issue_texto`) e `fabrica/notebooks/gate_contrato.py` (termina com `dbutils.notebook.exit`); `fabrica/schemas/triagem.json`; testes com 10 JSONs válidos e 10 inválidos; commit fixado |
 | CLI | Job B mínimo em DABs, agendado, no target `fabrica` (`mode: production`, `run_as` = `<sp_entrega>`, deploy só pelo CI a partir da `main`; em `development` o schedule fica pausado): lê runs novos do Job A pela Jobs API, lê a saída do gate por `get-run-output`, grava em `execucoes` (MERGE), comenta a triagem no Jira como sugestão |
 | UI | Job A com as etapas 1–3 em serverless; notebooks de Git remoto no commit fixado; *Run as* `<sp_agente>`; parâmetro `issue_id`; colar `fabrica/prompts/triagem.md` |
 | CLI | Disparar: `databricks jobs run-now --json '{"job_id": <job_id>, "job_parameters": {"issue_id": "<id>"}}'` |
@@ -262,7 +267,7 @@ Na PoC nenhum agente sai da sombra. Passar para automatizado é decisão do dono
 | Ferramenta | Passo |
 |---|---|
 | Admin | `<sp_revisor>` com os grants da seção 3; Volume `<schema_sandbox>.revisao` (escrita só do `<sp_entrega>`); `CAN MANAGE RUN` do `<sp_entrega>` só no Job S; repetir o E1 e o E8 com o `<sp_revisor>` (sem MCP, sem memória que venha de outro job) |
-| CLI | `REVIEW.md` (política do tech lead), `fabrica/prompts/revisor.md`, `fabrica/schemas/revisor.json`, `fabrica/gate_revisor.py` (termina com `dbutils.notebook.exit`; commit fixado). No Job B, para cada PR novo do `<repo_time>` pronto para review, com `pr_id` validado por regex (`^[0-9]+$`): gravar em `/Volumes/<catalogo_dev>/<schema_sandbox>/revisao/<pr_id>.diff` só o diff (`git diff base...head`), sem autor, título nem descrição do PR, sanitizado e truncado em 50.000 caracteres; guardar o `diff_sha256`; disparar o Job S; depois conferir `job_id`, commit do gate e `diff_sha256`, ler a saída do gate por `get-run-output` e gravar em `execucoes` com a decisão do time (`aprovado`, `pedido_mudanca`) |
+| CLI | `REVIEW.md` (política do tech lead), `fabrica/prompts/revisor.md`, `fabrica/schemas/revisor.json`, `fabrica/notebooks/gate_revisor.py` (termina com `dbutils.notebook.exit`; commit fixado). No Job B, para cada PR novo do `<repo_time>` pronto para review, com `pr_id` validado por regex (`^[0-9]+$`): gravar em `/Volumes/<catalogo_dev>/<schema_sandbox>/revisao/<pr_id>.diff` só o diff (`git diff base...head`), sem autor, título nem descrição do PR, sanitizado e truncado em 50.000 caracteres; guardar o `diff_sha256`; disparar o Job S; depois conferir `job_id`, commit do gate e `diff_sha256`, ler a saída do gate por `get-run-output` e gravar em `execucoes` com a decisão do time (`aprovado`, `pedido_mudanca`) |
 | UI | Job S em serverless com uma tarefa Genie Code e o gate de Git remoto no commit fixado, *Run as* `<sp_revisor>`, parâmetro `pr_id`; colar `fabrica/prompts/revisor.md` |
 
 O revisor não comenta no PR nem bloqueia merge: só grava. O ganho de velocidade vem na fase automatizada, depois da PoC; este degrau mede se dá para chegar lá.
@@ -292,10 +297,10 @@ Pré-requisitos: gate `provas` e aprovação por PR no `sdd-gates`, `@sdd-build`
 
 | Ferramenta | Passo |
 |---|---|
-| CLI | Job de preparo do clone (`<sp_preparo>`); notebooks `fabrica/gate_provas.py` (roda de novo cada `comando` do executor, aceitando só pytest ou SQL no sandbox; lista de caminhos; para se o patch toca ativo crítico de `ambiente/classes.yml`; `patch_sha256`, `patch_path` e `base_commit` em task values e no `exit`) e `fabrica/gate_juiz.py` (rebaixa a aviso o bloqueio sem os 4 campos e recalcula o veredito, D6); `fabrica/risco.py`; Job B completo (confere commit, estados das tarefas e a lista de gates esperados (D7), lê os gates por `get-run-output`, confere as aprovações da feature (D14), lê o patch uma vez para a memória, confere o hash nesses bytes e aplica os mesmos bytes sobre o `base_commit`, bloqueia patch que toca CI, `AGENTS.md`, `CLAUDE.md` ou artefato aprovado em `docs/`, e também `databricks.yml` ou `resources/` quando nenhum critério ou task aprovada pede, refaz a checagem de ativo crítico de `ambiente/classes.yml` no patch, aplica, abre PR com os avisos do juiz e os `follow_ups` do executor na descrição) |
-| CLI | `fabrica/prompts/redator.md`, `fabrica/schemas/redator.json` e `fabrica/gate_artefato.py` (roda o `sdd_gates` do mesmo commit sobre o rascunho, lista as perguntas em aberto, `artefato_sha256` no `exit`) |
+| CLI | Job de preparo do clone (`<sp_preparo>`); notebooks `fabrica/notebooks/gate_provas.py` (roda de novo cada `comando` do executor, aceitando só pytest ou SQL no sandbox; lista de caminhos; para se o patch toca ativo crítico de `ambiente/classes.json`; `patch_sha256`, `patch_path` e `base_commit` em task values e no `exit`) e `fabrica/notebooks/gate_juiz.py` (rebaixa a aviso o bloqueio sem os 4 campos e recalcula o veredito, D6); `fabrica/fabrica_core/risco.py`; Job B completo (confere commit, estados das tarefas e a lista de gates esperados (D7), lê os gates por `get-run-output`, confere as aprovações da feature (D14), lê o patch uma vez para a memória, confere o hash nesses bytes e aplica os mesmos bytes sobre o `base_commit`, bloqueia patch que toca CI, `AGENTS.md`, `CLAUDE.md` ou artefato aprovado em `docs/`, e também `databricks.yml` ou `resources/` quando nenhum critério ou task aprovada pede, refaz a checagem de ativo crítico de `ambiente/classes.json` no patch, aplica, abre PR com os avisos do juiz e os `follow_ups` do executor na descrição) |
+| CLI | `fabrica/prompts/redator.md`, `fabrica/schemas/redator.json` e `fabrica/notebooks/gate_artefato.py` (roda o `sdd_gates` do mesmo commit sobre o rascunho, lista as perguntas em aberto, `artefato_sha256` no `exit`) |
 | CLI | `ambiente/evals/`: 20–50 pedidos reais com resultado aceito, mais os casos do degrau 0; todo incidente novo vira caso. CI roda os evals quando muda `fabrica/` ou as skills. Se o `pytest` da área passar de uns 2 minutos, separar um subconjunto mais rápido (clone com amostra) |
-| CLI | `fabrica/gate_contrato.py` passa a gravar o task value `segue`: verdadeiro só com sinal e nenhum item de `ativos` listado como crítico em `ambiente/classes.yml`. A lista de `ativos` vem do agente e pode faltar item; quem pega o que faltou é o `gate_provas`, no patch, e o Job B refaz. A checagem no patch lê caminhos, nomes de tabela e padrões de `classes.yml` (`ALTER`, `DROP`, `GRANT`, `TRUNCATE`, escrita em `overwrite`); antes do degrau 3, testar com 10 patches críticos e 10 de rotina |
+| CLI | `fabrica/notebooks/gate_contrato.py` passa a gravar o task value `segue`: verdadeiro só com sinal e nenhum item de `ativos` listado como crítico em `ambiente/classes.json`. A lista de `ativos` vem do agente e pode faltar item; quem pega o que faltou é o `gate_provas`, no patch, e o Job B refaz. A checagem no patch lê caminhos, nomes de tabela e padrões de `classes.json` (`ALTER`, `DROP`, `GRANT`, `TRUNCATE`, escrita em `overwrite`); antes do degrau 3, testar com 10 patches críticos e 10 de rotina |
 | UI | Acrescentar ao Job A o parâmetro `fase`, o If/else (lê `segue` e a fase), as etapas 5a e 6a (`fabrica/prompts/redator.md`) e, no passo 3.2, as etapas 5–7b (`fabrica/prompts/executor.md`, `fabrica/prompts/juiz.md`) |
 
 O juiz não fica em sombra pura: pelo D6, reprovado para o run e não abre PR. Para medir os dois erros, o aprovado não tira nenhuma revisão humana (o humano grava a própria decisão no PR), e em cada reprovado o humano lê o patch no Volume e grava se a reprovação procede.
@@ -316,10 +321,12 @@ O juiz não fica em sombra pura: pelo D6, reprovado para o run e não abre PR. P
 
 ### 9.1 Schemas (proposta v0)
 
-`fabrica/schemas/triagem.json`, saída da etapa 2 (cabe em 4.000 caracteres):
+`fabrica/schemas/triagem.json`, saída da etapa 2 (cabe em 4.000 caracteres). Cópia do arquivo; vale o arquivo:
 
 ```json
 {
+  "$id": "fabrica/schemas/triagem.json",
+  "title": "Saída da tarefa de triagem (Job A, etapa 2) — versão 0.1.0",
   "type": "object",
   "required": ["issue_id", "sinal", "tamanho", "diagnostico", "confianca"],
   "additionalProperties": false,
@@ -328,12 +335,12 @@ O juiz não fica em sombra pura: pelo D6, reprovado para o run e não abre PR. P
     "sinal":       {"enum": ["sinal", "ruido", "pergunta"]},
     "tamanho":     {"enum": ["S", "M", "L", "C"]},
     "diagnostico": {"type": "string", "maxLength": 1000},
-    "ativos":      {"type": "array", "items": {"type": "string", "maxLength": 120}, "maxItems": 10},
+    "ativos":      {"type": "array", "maxItems": 10, "items": {"type": "string", "maxLength": 120}},
     "criterios":   {"type": "array", "maxItems": 3, "items": {
                       "type": "object", "required": ["id", "texto"], "additionalProperties": false,
-                      "properties": {"id": {"type": "string", "pattern": "^C[0-9]$"},
+                      "properties": {"id": {"type": "string", "pattern": "^C[1-3]$"},
                                      "texto": {"type": "string", "maxLength": 300}}}},
-    "perguntas_abertas": {"type": "array", "items": {"type": "string", "maxLength": 200}, "maxItems": 3},
+    "perguntas_abertas": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 200}},
     "confianca":   {"enum": ["baixa", "media", "alta"]}
   }
 }
@@ -459,7 +466,7 @@ Baixo, médio ou alto pelas 5 categorias da Warp, adaptadas:
 
 Na PoC o score só ordena a fila de review.
 
-Por cima do score fica a classe de risco de `ambiente/classes.yml` (D13): **exploração** (protótipo, script descartável; o humano revisa a saída), **rotina** (mudança pequena e testada; revisa provas e achados) e **crítica** (alterar ou remover tabela ou coluna que já existe, PII, grant, escrita destrutiva sem histórico, ativos listados; revisa cada passo, da spec ao release). O score diz a ordem; a classe diz quanto o humano revisa.
+Por cima do score fica a classe de risco de `ambiente/classes.json` (D13): **exploração** (protótipo, script descartável; o humano revisa a saída), **rotina** (mudança pequena e testada; revisa provas e achados) e **crítica** (alterar ou remover tabela ou coluna que já existe, PII, grant, escrita destrutiva sem histórico, ativos listados; revisa cada passo, da spec ao release). O score diz a ordem; a classe diz quanto o humano revisa.
 
 ## 10. Regras de segurança (inegociáveis)
 
@@ -472,7 +479,7 @@ Por cima do score fica a classe de risco de `ambiente/classes.yml` (D13): **expl
 7. O CLI usa perfil sem escrita em produção.
 8. Artefato de fase, PR de código e deploy em produção sempre com aprovação humana nomeada, lida do provedor de Git e nunca de um texto que o agente grava (D14).
 9. Todo resultado do agente é conferido pelo run, pelo arquivo, pela tabela ou pelo audit log, nunca pelo relato.
-10. Mudança de classe crítica nunca segue automático, e a lista em `ambiente/classes.yml` só muda com ok do dono do controle.
+10. Mudança de classe crítica nunca segue automático, e a lista em `ambiente/classes.json` só muda com ok do dono do controle.
 
 ## 11. O que volta para o framework
 
@@ -482,34 +489,7 @@ O código vai do framework para o ambiente de execução, e nunca o contrário. 
 
 ## Apêndice A · `ambiente/AGENTS.md`, instruções de quem trabalha na fábrica
 
-O Genie Code lê sozinho o `AGENTS.md` da raiz, que é o do framework. Comece a sessão pedindo para ler este também.
-
-```markdown
-# Fábrica agêntica de dados
-
-Leia docs/fabrica-agentica/handoff-genie-code.md antes de qualquer tarefa. As regras R1–R13, as decisões D1–D16
-e as regras de segurança da seção 10 valem sempre.
-
-## Ao trabalhar neste repo
-- Ambiente: <catalogo_dev>.<schema_sandbox> e target `dev` do bundle. Nada fora disso.
-- Antes de dizer que algo funciona, rode e mostre a saída (pytest, gate, run do job).
-- Mudou fabrica/ ou skill: faça a mudança no framework, não neste clone, e rode `pytest` e os evals.
-- Prompt de tarefa Genie Code: edite em fabrica/prompts/, suba a versão no cabeçalho e avise que
-  precisa ser colado na UI do Job A ou do Job S.
-- Mudou fabrica/: avise que o Job A e o Job S precisam apontar para o novo commit (SHA).
-- Resultado de experimento vai para ambiente/experimentos.md com data e evidência.
-- ambiente/classes.yml, ambiente/aprovadores.yml e ambiente/REVIEW.md: só com ok do dono (dono do controle e tech lead).
-- Valor real (host, catálogo, job, pessoa) só em ambiente/. Nunca faça push deste clone para o framework.
-- Push, merge, deploy fora do `dev`, grant e escrita em produção: só com ok explícito.
-
-## Comandos
-- Testes: `pytest -q`
-- Evals: `python -m fabrica.evals.rodar --casos ambiente/evals`
-- Deploy em dev (código e testes): `databricks bundle deploy -t dev`
-- Jobs agendados da fábrica (linha de base, Job B, faixas, preparo): target `fabrica`, deploy só pelo CI a partir da `main`
-- Disparo manual: `databricks jobs run-now --json '{"job_id": <job_id>, "job_parameters": {"issue_id": "<id>"}}'`
-- Gates do SDD: `PYTHONPATH=<git_folder_sdd_gates>/gates python3 -m sdd_gates <gate>`
-```
+O Genie Code lê sozinho o `AGENTS.md` da raiz, que é o do framework. Comece a sessão pedindo para ler este também. Modelo: [`fabrica/exemplos/ambiente/AGENTS.md`](../../fabrica/exemplos/ambiente/AGENTS.md), copiado para `ambiente/` no degrau 0, passo 0.2.
 
 ## Apêndice B · Estrutura dos repositórios
 
@@ -519,22 +499,18 @@ No framework (público, só código genérico e exemplos fictícios):
 genie-code-agent-spec/
 ├── sdd-*/  databricks-*/       # skills
 ├── gates/                      # pacote sdd-gates
-└── fabrica/                    # a criar; entra em NON_SKILL_DIRS do validador
-    ├── databricks.yml          # bundle: linha de base, Job B, preparo do clone, faixas, medição (só variáveis)
-    ├── resources/              # YAML dos jobs em DABs (o Job A fica fora: só UI)
-    ├── entrada.py              # notebooks dos gates e da entrega (Job A e Job S usam pelo commit)
-    ├── gate_contrato.py
-    ├── gate_artefato.py
-    ├── gate_provas.py
-    ├── gate_juiz.py
-    ├── gate_revisor.py
-    ├── risco.py
-    ├── entrega.py
-    ├── medicao.py
-    ├── schemas/                # triagem, redator, executor, juiz, revisor (.json)
-    ├── prompts/                # triagem, redator, executor, juiz, revisor (.md, versionados)
-    ├── evals/                  # rodar.py + casos fictícios
-    ├── exemplos/               # modelo de cada arquivo de ambiente/
+└── fabrica/                    # em NON_SKILL_DIRS do validador; índice em fabrica/README.md
+    ├── fabrica_core/           # núcleo em Python puro: contrato, sanitiza, jira, git_api, jobs, risco,
+    │                           # triagem, entrada, entrega, execucoes, linha_base, config
+    ├── notebooks/              # entrada, gate_contrato (Job A, pelo commit), entrega (Job B), linha_base
+    │                           # e, nos degraus seguintes, gate_artefato, gate_provas, gate_juiz, gate_revisor
+    ├── schemas/                # triagem (redator, executor, juiz e revisor nos degraus seguintes)
+    ├── prompts/                # triagem (idem)
+    ├── resources/              # jobs do bundle: Job B e linha de base (o Job A fica fora: só UI)
+    ├── databricks.yml          # bundle, só variáveis; bundle_vars.py lê ambiente/variaveis.json
+    ├── degraus/                # roteiro por degrau, com SQL e o JSON do Job A
+    ├── experimentos/           # E1–E14: roteiro, notebooks, jobs de teste, consulta de custo
+    ├── exemplos/               # modelo de cada arquivo de ambiente/ e do CI do clone
     └── tests/
 ```
 
@@ -543,9 +519,9 @@ No `<repo_fabrica>` (clone privado, numa versão fixada), tudo isso e mais:
 ```
 ambiente/                       # nunca volta para o framework
 ├── AGENTS.md                   # Apêndice A
-├── variaveis.yml               # valores reais dos <placeholder>
-├── classes.yml                 # classes de risco (D13), dono do controle
-├── aprovadores.yml             # quem aprova cada fase (D14)
+├── variaveis.json               # valores reais dos <placeholder>
+├── classes.json                 # classes de risco (D13), dono do controle
+├── aprovadores.json             # quem aprova cada fase (D14)
 ├── REVIEW.md                   # política de review do tech lead (juiz e revisor)
 ├── evals/                      # casos de incidente e de review + 20–50 pedidos reais
 ├── experimentos.md             # E1–E14 com data e evidência

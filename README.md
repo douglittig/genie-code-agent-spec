@@ -440,6 +440,13 @@ Cada fase do workflow SDD é uma skill autocontida (SKILL.md + template próprio
 
 ---
 
+## Fábrica agêntica (v3)
+
+O SDD com gates (v2) é conduzido por uma pessoa no Genie Code, fase a fase. A fábrica leva o mesmo fluxo para jobs. Uma issue com a label `fabrica` dispara um job em que o Genie Code faz uma fase. Gates por código, fora do alcance do agente, conferem o que ele entregou. Outro job, sem agente, entrega o resultado como comentário ou PR. A decisão continua humana, no PR de cada fase.
+
+- **Desenho:** [`docs/fabrica-agentica/handoff-genie-code.md`](docs/fabrica-agentica/handoff-genie-code.md), com regras, decisões, identidades, experimentos e degraus.
+- **Código e implantação:** [`fabrica/README.md`](fabrica/README.md). Já estão prontos o degrau 0 (preparação, experimentos, linha de base) e o degrau 1 (triagem só leitura). Os degraus seguintes esperam o resultado dos experimentos.
+
 ## Sincronização das Skills Databricks (upstream)
 
 As skills `databricks-*` e `spark-python-data-source` **não são nossas** — vêm do repositório oficial da Databricks [`databricks/databricks-agent-skills`](https://github.com/databricks/databricks-agent-skills) (pasta `skills/`; a `spark-python-data-source` vem de `experimental/`). Um GitHub Action mantém a cópia atualizada sem clonar o upstream dentro do nosso repo.
@@ -533,7 +540,8 @@ Arquivos envolvidos:
 <skill-name>/                       # uma pasta por skill (Databricks oficiais + SDD workflow + Python + Spark)
 docs/                               # Documentação de referência extraída de fontes Databricks
 gates/                              # pacote sdd-gates: gates do SDD (no Databricks, rodado de um 2º Git Folder)
-.github/workflows/ e scripts/       # CI — sync das skills Databricks (upstream)
+fabrica/                            # fábrica agêntica (v3): jobs, notebooks, bundle e roteiro por degrau
+.github/workflows/ e scripts/       # CI — sync das skills Databricks (upstream), testes dos gates e da fábrica
 LICENSE-/NOTICE-databricks-agent-skills  # licença das skills upstream
 databricks-skills.lock              # Proveniência do último sync (versão + commit upstream)
 THIRD_PARTY_NOTICES.md              # créditos e licenças de terceiros (AgentSpec, Databricks)

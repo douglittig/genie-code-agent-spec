@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Comandos
 
-As skills são Markdown, sem build: quem as "compila" é o agente, lendo o `SKILL.md`. O código que roda aqui é o pacote [`gates/`](gates/) (Python puro, sem dependências) e o validador do repo; os notebooks de `tools/` só rodam no Databricks.
+As skills são Markdown, sem build: quem as "compila" é o agente, lendo o `SKILL.md`. O código que roda aqui é o pacote [`gates/`](gates/) e o núcleo da fábrica, [`fabrica/fabrica_core/`](fabrica/fabrica_core/), ambos em Python puro e sem dependências, mais o validador do repo. Os notebooks de `tools/` e de `fabrica/notebooks/` só rodam no Databricks.
 
 ```bash
 # Mudou uma skill, o índice do README ou o sync. A CI NÃO roda este validador: rodar antes de todo PR
@@ -20,9 +20,13 @@ python3 -m sdd_gates selftest
 python3 -m sdd_gates selftest -v | grep -i "coluna"   # não há filtro por teste: o -v lista cada mutante pelo nome
 python3 -m sdd_gates tasks sdd_gates/fixtures/TASKS_PEDIDOS_DIARIOS.md --aprovado --estrito   # um gate só, na fixture
 uv run --no-project --python 3.10 python -m sdd_gates selftest   # versão mínima do pacote; a CI usa 3.10 e 3.12
+
+# Mudou a fábrica (fabrica/). Rodar a partir de fabrica/
+python3 -m unittest discover -s tests -t .
+python3 -m unittest tests.test_notebooks_e_exemplos   # nome de função do núcleo citado nos notebooks, modelos de ambiente/
 ```
 
-O [`gates.yml`](.github/workflows/gates.yml) não roda em todo PR: só quando a mudança toca `gates/`, os templates DEFINE, TASKS e DESIGN ou o próprio workflow.
+O [`gates.yml`](.github/workflows/gates.yml) não roda em todo PR: só quando a mudança toca `gates/`, os templates DEFINE, TASKS e DESIGN ou o próprio workflow. O [`fabrica.yml`](.github/workflows/fabrica.yml) roda quando a mudança toca `fabrica/` e reprova se `ambiente/` estiver versionado.
 
 ## Repository Layout
 
@@ -31,7 +35,8 @@ O [`gates.yml`](.github/workflows/gates.yml) não roda em todo PR: só quando a 
 docs/                    # Referência sobre o Genie Code + estudo da fábrica agêntica
 gates/                   # pacote sdd-gates: gates do SDD por código (no Databricks, rodado de um 2º Git Folder)
 tools/                   # notebooks que sondam o ambiente do Genie Code (shell do agente, Spark, CLI, git)
-.github/                 # sync semanal das skills Databricks + CI dos gates
+fabrica/                 # fábrica agêntica (v3): núcleo, notebooks dos jobs, bundle, roteiro por degrau, experimentos
+.github/                 # sync semanal das skills Databricks + CI dos gates e da fábrica
 databricks-skills.lock   # versão e lista das skills do upstream — gerado pelo sync, não editar
 THIRD_PARTY_NOTICES.md   # créditos e licenças de terceiros (AgentSpec, TLC Spec-Driven, skills Databricks)
 assets/                  # cópias locais de referência — gitignored (links no README, seção Referências)
@@ -58,6 +63,8 @@ Cada subpasta na raiz é uma skill autocontida seguindo o padrão open Agent Ski
 3. Incluir no índice do `README.md` (o validador só avisa).
 
 Pasta nova na raiz que não é skill entra em `NON_SKILL_DIRS`, no `driver.py` do validador.
+
+> **Fábrica (`fabrica/`):** o código é genérico e todo valor real é `<placeholder>`. Quem adota roda de um clone privado, com os valores em `ambiente/`, que o `.gitignore` do framework ignora. Nunca pôr aqui host, catálogo, job, pessoa ou ID de um ambiente de verdade. O roteiro de implantação está em [`fabrica/README.md`](fabrica/README.md).
 
 O índice completo das skills, por categoria, está no **[README.md](README.md)**.
 
