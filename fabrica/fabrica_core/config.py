@@ -1,0 +1,68 @@
+"""config.py — `ambiente/variaveis.json`, no clone privado de quem adota (D15).
+
+Não tem segredo: tokens ficam em secret scopes, e aqui vai só o nome do scope e da
+chave. Modelo em `fabrica/exemplos/ambiente/variaveis.json`.
+"""
+
+import json
+import re
+from pathlib import Path
+
+FASES = ("triagem", "spec", "adr", "plano", "design", "build")
+OBRIGATORIOS = ("catalogo_dev", "schema_fabrica", "jira", "segredos", "git", "fases_habilitadas")
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+
+
+def raiz_do_repo(de=None):
+    """Pasta que tem `fabrica/` e `ambiente/`, subindo a partir de `de` (ou deste arquivo)."""
+    p = Path(de or __file__).resolve()
+    for d in [p, *p.parents]:
+        if (d / "fabrica").is_dir() and (d / "ambiente").is_dir():
+            return d
+    raise FileNotFoundError("não achei a raiz do clone (pasta com fabrica/ e ambiente/): "
+                            "copie fabrica/exemplos/ambiente/ para ambiente/ e preencha")
+
+
+def carrega(raiz=None, arquivo="variaveis.json"):
+    caminho = (Path(raiz) if raiz else raiz_do_repo()) / "ambiente" / arquivo
+    cfg = json.loads(caminho.read_text(encoding="utf-8"))
+    if arquivo == "variaveis.json":
+        faltam = [c for c in OBRIGATORIOS if c not in cfg]
+        if faltam:
+            raise ValueError(f"{caminho}: faltam {', '.join(faltam)}")
+        ruins = [f for f in cfg["fases_habilitadas"] if f not in FASES]
+        if ruins:
+            raise ValueError(f"{caminho}: fases desconhecidas em fases_habilitadas: {ruins}")
+        sobrou = [k for k, v in _folhas(cfg) if isinstance(v, str) and v.startswith("<") and v.endswith(">")]
+        if sobrou:
+            raise ValueError(f"{caminho}: placeholder não preenchido em {', '.join(sobrou)}")
+    return cfg
+
+
+def _folhas(d, prefixo=""):
+    for k, v in d.items():
+        if isinstance(v, dict):
+            yield from _folhas(v, f"{prefixo}{k}.")
+        else:
+            yield f"{prefixo}{k}", v
+
+
+def tabela(cfg, nome):
+    return f"{cfg['catalogo_dev']}.{cfg['schema_fabrica']}.{nome}"
+
+
+def job_a(cfg):
+    """(job_id, commit) do Job A, do bloco `job_a` de variaveis.json.
+
+    O bloco é opcional para carregar: o commit que o Job A fixa não tem como conter o
+    próprio SHA, nem o ID de um job que ainda não existe. Ele é preenchido num commit
+    seguinte, que só o Job B lê (fabrica/degraus/1-triagem.md). Fica no arquivo, e não em
+    parâmetro de job, porque parâmetro se sobrescreve no `run-now`.
+    """
+    j = cfg.get("job_a") or {}
+    job_id, commit = str(j.get("id") or "").strip(), str(j.get("commit") or "").strip().lower()
+    if not job_id.isdigit():
+        raise ValueError("variaveis.json: job_a.id vazio ou não numérico (preencha depois de criar o Job A)")
+    if not SHA_RE.match(commit):
+        raise ValueError("variaveis.json: job_a.commit precisa ser o SHA completo (40 caracteres) que o Job A fixa")
+    return job_id, commit

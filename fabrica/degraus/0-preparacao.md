@@ -1,0 +1,178 @@
+# Degrau 0 · Preparação
+
+Monta a fundação sobre a qual os degraus seguintes se apoiam: identidades, segredos, o clone privado com os valores do ambiente, as tabelas da fábrica, os experimentos e a linha de base. Nada aqui roda agente em issue real.
+
+Os passos seguem a ordem em que dependem um do outro. Cada um diz quem faz:
+
+- **Admin:** workspace ou conta.
+- **Você:** CLI ou UI.
+- **CI:** o pipeline do clone.
+
+Os `<placeholder>` são os de `ambiente/variaveis.json`.
+
+> **Confira no seu ambiente.** Os nomes de menu da UI e alguns comandos da CLI mudam entre versões. Quando um passo não bater, siga a documentação oficial e anote a diferença em `ambiente/decisoes.md`.
+
+## 0.1 · Decidir onde a fábrica roda (Admin)
+
+O degrau 3 exige a saída de rede fechada (D10). A network policy de egress é objeto de conta e vale para todo o serverless do workspace. Com o account admin, decida entre:
+
+- um **workspace dedicado** à fábrica;
+- uma **policy negociada** para o workspace atual.
+
+Registre a decisão em `ambiente/decisoes.md`. Nesse mesmo passo, desligue a busca na web do Genie Code na página de Previews do workspace.
+
+## 0.2 · Clone privado com `ambiente/` (Você)
+
+O framework é público e só tem código genérico. Os valores reais ficam num clone privado, o `<repo_fabrica>`, numa versão fixada (D15).
+
+```bash
+git clone https://github.com/douglittig/genie-code-agent-spec.git <repo_fabrica>
+cd <repo_fabrica>
+git checkout <tag_ou_sha_do_framework>
+git switch -c main-fabrica
+git remote rename origin framework
+git remote set-url --push framework NAO_FAZER_PUSH   # o clone nunca volta para o framework
+git remote add origin <url_do_repo_privado>
+
+cp -r fabrica/exemplos/ambiente ambiente
+# Preencha ambiente/variaveis.json. Deixe "job_a" vazio por enquanto (degrau 1, passo 1.3).
+git add -f ambiente/            # o .gitignore do framework ignora ambiente/; aqui ele é versionado
+git commit -m "chore(ambiente): valores do ambiente"
+git push -u origin main-fabrica:main
+```
+
+Proteja a `main` do `<repo_fabrica>`:
+- exija revisão humana;
+- não deixe nenhum SP aprovar nem mesclar.
+
+O Job A lê os gates deste repo, então quem escreve na `main` decide o que o gate faz.
+
+**Para atualizar o framework depois:**
+1. `git fetch framework`.
+2. Faça merge da nova tag numa branch.
+3. Abra PR.
+4. Depois do merge, refaça o passo 1.3 (commit novo do Job A).
+
+## 0.3 · Schemas, Volume e tabelas (Admin)
+
+Rode, num SQL warehouse ou notebook, com os `<placeholder>` trocados:
+
+1. [`sql/0_objetos.sql`](sql/0_objetos.sql) cria os schemas `<schema_sandbox>`, `<schema_clones>` e `fabrica`, o Volume `patches` e desliga a predictive optimization nos dois primeiros (D8).
+2. [`sql/0_tabelas.sql`](sql/0_tabelas.sql) cria `fabrica.execucoes` e `fabrica.linha_base`. O DDL sai do código, e um teste confere que bate.
+
+Crie também a `<pasta_trabalho>`, a pasta do workspace onde o agente escreve. O `fabrica_core` e o `sdd_gates` só usam a biblioteca padrão, então o `<volume_deps>` do handoff só é preciso quando um gate ganhar dependência.
+
+## 0.4 · Service principals (Admin)
+
+```bash
+databricks service-principals create --display-name fabrica-agente     # <sp_agente>
+databricks service-principals create --display-name fabrica-entrega    # <sp_entrega>
+databricks service-principals create --display-name fabrica-disparo    # <sp_disparo>
+databricks service-principals create --display-name fabrica-ci         # bundle.sp_deploy
+# <sp_preparo> no degrau 3; <sp_revisor> só se houver degrau S.
+```
+
+Anote o `applicationId` de cada um em `ambiente/variaveis.json`, nos lugares indicados, e em `ambiente/decisoes.md`.
+
+- **Run as:** quem cria o Job A e os jobs de teste precisa do papel **Service principal: User** em `<sp_agente>` e `<sp_entrega>`. Na UI, é a página do SP, aba de permissões.
+- **Genie Code:** só o `<sp_agente>` usa. Os outros SPs não recebem esse acesso.
+- **Sem permissão em job:** o `<sp_agente>` não recebe permissão em job nenhum, nem no Job A.
+
+## 0.5 · Grants (Admin)
+
+Rode [`sql/0_grants.sql`](sql/0_grants.sql). Ele dá só o que a tabela de identidades do handoff (seção 3) permite. A consulta `SHOW GRANTS` no fim confere: nenhum dos dois SPs pode ter `ALL PRIVILEGES` nem `MANAGE`.
+
+## 0.6 · Segredos (Admin)
+
+Cada scope tem um SP dono, com ACL só para ele. Os nomes das chaves são os de `segredos` em `variaveis.json`.
+
+```bash
+# Leitura: token Jira só leitura, restrito ao projeto. O agente alcança este token (risco aceito, seção 3).
+databricks secrets create-scope <scope_leitura>
+databricks secrets put-secret <scope_leitura> jira-leitura          # pede o valor; fica fora do histórico
+databricks secrets put-acl <scope_leitura> <application_id_sp_agente> READ
+
+# Entrega: Jira que comenta e token Git só leitura no <repo_time>.
+databricks secrets create-scope <scope_entrega>
+databricks secrets put-secret <scope_entrega> jira-entrega
+databricks secrets put-secret <scope_entrega> git-leitura-repo-time
+databricks secrets put-acl <scope_entrega> <application_id_sp_entrega> READ
+
+databricks secrets list-acls <scope_leitura>
+databricks secrets list-acls <scope_entrega>
+```
+
+O `<sp_agente>` não pode aparecer no ACL do `<scope_entrega>`. Quem cria o scope fica com `MANAGE` nele. Tire esse acesso de quem não administra a fábrica.
+
+## 0.7 · Credencial de Git do `<sp_agente>` (Admin)
+
+O Job A lê os notebooks do `<repo_fabrica>` por Git remoto, com a credencial de Git do *Run as*. Essa credencial **só lê** o `<repo_fabrica>`, porque o agente a alcança.
+
+1. No provedor de Git, crie um token só leitura do `<repo_fabrica>`.
+2. Gere um segredo OAuth do `<sp_agente>` na página do SP e monte um perfil temporário da CLI com ele.
+3. Com esse perfil, registre a credencial: `databricks git-credentials create <provedor> --git-username <usuario> --personal-access-token <token> -p <perfil_sp_agente>`.
+4. Apague o segredo OAuth do SP depois e anote a rotação do token em `ambiente/decisoes.md`.
+
+## 0.8 · Git Folders (Você)
+
+```bash
+databricks repos create <url_do_repo_fabrica> <provedor> --path /Workspace/<pasta>/fabrica      # <git_folder_fabrica>
+databricks repos create <url_do_repo_fabrica> <provedor> --path /Workspace/<pasta>/sdd-gates    # <git_folder_sdd_gates>, D11
+databricks repos update <repo_id> --branch main
+# Leitura para os SPs que usam cada pasta:
+databricks repos update-permissions <repo_id_fabrica> --json '{"access_control_list": [
+  {"service_principal_name": "<application_id_sp_agente>", "permission_level": "CAN_READ"},
+  {"service_principal_name": "<application_id_sp_entrega>", "permission_level": "CAN_READ"}]}'
+databricks repos update-permissions <repo_id_sdd_gates> --json '{"access_control_list": [
+  {"service_principal_name": "<application_id_sp_agente>", "permission_level": "CAN_READ"}]}'
+```
+
+O Job A não usa o Git Folder: ele lê o commit fixado. A pasta serve para o prompt citar o schema (`<git_folder_fabrica>/fabrica/schemas/…`) e para os jobs de teste do `<sp_entrega>`.
+
+## 0.9 · Experimentos (Você)
+
+Siga o [kit de experimentos](../experimentos/README.md). No degrau 0, rode E1, E2, E3, E7, E8, E9, E10, E11 e E12. Registre cada um em `ambiente/experimentos.md`.
+
+## 0.10 · CI e linha de base (Você, depois CI)
+
+1. **Testes no clone:** `python3 -m unittest discover -s fabrica/tests -t fabrica`.
+2. **Deploy em `dev`,** com a sua identidade e os schedules pausados:
+   ```bash
+   cd fabrica
+   eval "$(python3 bundle_vars.py)"
+   databricks bundle validate -t dev
+   databricks bundle deploy -t dev
+   databricks bundle run fabrica_linha_base -t dev
+   ```
+3. **CI do clone:** copie o modelo de [`exemplos/ci/`](../exemplos/ci/) (GitHub Actions ou Bitbucket Pipelines). Guarde nos segredos do repositório o host e o OAuth M2M do `fabrica-ci`. Daí em diante, o target `fabrica` só sobe pelo CI, a partir da `main`.
+4. **Primeiro run no target `fabrica`:** depois do deploy pelo CI, dispare `fabrica-linha-base` pela UI e confira as linhas de `<catalogo_dev>.fabrica.linha_base`.
+
+A linha de base mede Plan, Build, Review e o ponta a ponta. Para cada etapa que ela não lê, anote em `ambiente/decisoes.md` de onde vem o número e quem o mede:
+
+| Etapa | Fonte |
+|---|---|
+| Design | Requisito aprovado → spec aprovada, se o time tiver esse marco |
+| CI | Histórico do CI |
+| Release | Deploy do bundle |
+| Maintain | Incidentes e `system.lakeflow` |
+
+## 0.11 · Donos, classes e evals (Admin e time)
+
+- Preencha os donos em `ambiente/decisoes.md`.
+- Um engenheiro sênior e o dono do controle escrevem `ambiente/classes.json` (D13), a partir de mudanças recentes, com a justificativa.
+- O dono do controle e o tech lead escrevem `ambiente/aprovadores.json` (D14).
+- O tech lead escreve `ambiente/REVIEW.md`.
+- Monte o eval set inicial em `ambiente/evals/`, com pelo menos 10 casos tirados de incidentes, reverts e bugs que passaram no review. Cada caso é confirmado por quem conhece o código. O executor dos evals chega com o degrau 3, e o caso já serve como gabarito para a triagem.
+
+## Aceite
+
+- [ ] E1, E2, E3, E7, E8, E9, E10, E11 e E12 registrados em `ambiente/experimentos.md`, com evidência.
+- [ ] Nenhuma condição de parada aberta.
+- [ ] CI do clone rodando os testes em todo PR e fazendo o deploy do target `fabrica` depois do merge.
+- [ ] `fabrica-linha-base` rodou no target `fabrica`.
+- [ ] Em `ambiente/decisoes.md`: a etapa que mais espera e o dono dela.
+- [ ] Em `ambiente/decisoes.md`: a meta de velocidade (issue criada → PR mesclado, com o alvo da mediana e a fração de PR sem chave).
+- [ ] Em `ambiente/decisoes.md`: a meta de qualidade (merge sem arrependimento em 30 dias).
+- [ ] Em `ambiente/decisoes.md`: a ordem dos degraus (D12).
+
+Próximo: [degrau 1](1-triagem.md).

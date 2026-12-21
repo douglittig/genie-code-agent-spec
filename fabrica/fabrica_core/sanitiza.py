@@ -1,0 +1,67 @@
+"""sanitiza.py — texto vindo de fora (issue, comentário, diff) vira dado para o prompt.
+
+Não existe sanitização que impeça injeção de prompt. O que este módulo garante é o
+mínimo verificável: nenhum caractere de controle, nenhuma tag que feche o envelope
+<issue> do prompt, nenhuma referência {{…}} que o job resolveria, e tamanho limitado.
+O resto vem do desenho: o agente não tem credencial de escrita (handoff, seção 3).
+"""
+
+import re
+import unicodedata
+
+LIMITE_ISSUE = 8000
+
+CONTROLE_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
+TAG_RE = re.compile(r"</?\s*(issue|diff|sistema|system|instru\w*)\b[^>]*>", re.I)
+REFERENCIA_RE = re.compile(r"\{\{|\}\}")
+ESPACOS_RE = re.compile(r"[ \t]+")
+LINHAS_RE = re.compile(r"\n{3,}")
+
+
+def texto(bruto, limite=LIMITE_ISSUE):
+    """Texto limpo e truncado, com marca de corte quando cortou."""
+    t = unicodedata.normalize("NFKC", bruto or "")
+    t = t.replace("\r\n", "\n").replace("\r", "\n")
+    t = CONTROLE_RE.sub("", t)
+    t = TAG_RE.sub("[tag removida]", t)
+    t = REFERENCIA_RE.sub(lambda m: "{ {" if m.group(0) == "{{" else "} }", t)
+    t = ESPACOS_RE.sub(" ", t)
+    t = LINHAS_RE.sub("\n\n", t).strip()
+    if len(t) > limite:
+        marca = f"\n[texto cortado: {len(t)} caracteres, limite {limite}]"
+        t = t[: limite - len(marca)].rstrip() + marca
+    return t
+
+
+def adf_para_texto(no):
+    """Texto simples de um documento ADF (Atlassian Document Format) do Jira Cloud."""
+    if no is None:
+        return ""
+    if isinstance(no, str):
+        return no
+    partes = []
+    tipo = no.get("type")
+    if tipo == "text":
+        return no.get("text", "")
+    if tipo == "hardBreak":
+        return "\n"
+    if tipo in ("mention", "emoji"):
+        return no.get("attrs", {}).get("text", "")
+    for filho in no.get("content", []) or []:
+        partes.append(adf_para_texto(filho))
+    sep = "\n" if tipo in ("doc", "bulletList", "orderedList", "table", "tableRow") else ""
+    texto_ = sep.join(partes) if sep else "".join(partes)
+    if tipo in ("paragraph", "heading", "codeBlock", "blockquote", "listItem", "tableCell", "tableHeader"):
+        prefixo = "- " if tipo == "listItem" else ""
+        return prefixo + texto_ + "\n"
+    return texto_
+
+
+def texto_da_issue(issue, comentarios_permitidos=None):
+    """Monta o texto que vai para o prompt: chave, título, descrição e, se houver,
+    comentários de autores permitidos (respostas às perguntas da fase, seção 3.1)."""
+    f = issue.get("fields", {})
+    blocos = [f"{issue.get('key', '')}: {f.get('summary', '')}", adf_para_texto(f.get("description"))]
+    for c in comentarios_permitidos or []:
+        blocos.append(f"Comentário de {c['autor']}:\n{c['texto']}")
+    return texto("\n\n".join(b for b in blocos if b))

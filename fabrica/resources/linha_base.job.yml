@@ -1,0 +1,33 @@
+# Degrau 0: tempo de cada etapa do time-piloto (Jira e Git) em <catalogo_dev>.fabrica.linha_base.
+resources:
+  jobs:
+    fabrica_linha_base:
+      name: fabrica-linha-base
+      description: Linha de base da fábrica (degrau 0). Sem agente.
+      max_concurrent_runs: 1
+      timeout_seconds: 3600
+      tags:
+        fabrica: linha-base
+      schedule:
+        quartz_cron_expression: "0 0 6 ? * MON"
+        timezone_id: ${var.timezone}
+      parameters:
+        - name: janela_dias
+          default: "90"
+      job_clusters:
+        - job_cluster_key: classico
+          new_cluster:
+            spark_version: ${var.spark_version}
+            node_type_id: ${var.node_type_id}
+            num_workers: 0
+            data_security_mode: USER_ISOLATION
+            spark_conf:
+              spark.databricks.cluster.profile: singleNode
+              spark.master: local[*]
+            custom_tags:
+              ResourceClass: SingleNode
+      tasks:
+        - task_key: linha_base
+          job_cluster_key: classico
+          notebook_task:
+            notebook_path: ../notebooks/linha_base.py

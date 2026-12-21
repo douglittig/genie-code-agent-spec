@@ -1,0 +1,44 @@
+{
+  "name": "fabrica-teste-entrega",
+  "description": "Experimentos E11 (parte 2), E12 e E13, com a identidade e o compute do Job B.",
+  "max_concurrent_runs": 1,
+  "run_as": {"service_principal_name": "<application_id_sp_entrega>"},
+  "parameters": [
+    {"name": "run_id", "default": ""},
+    {"name": "dias", "default": "30"},
+    {"name": "pr_teste", "default": ""}
+  ],
+  "job_clusters": [
+    {
+      "job_cluster_key": "classico",
+      "new_cluster": {
+        "spark_version": "<spark_version, ex.: 16.4.x-scala2.12>",
+        "node_type_id": "<node_type_id pequeno da sua nuvem>",
+        "num_workers": 0,
+        "data_security_mode": "USER_ISOLATION",
+        "spark_conf": {"spark.databricks.cluster.profile": "singleNode", "spark.master": "local[*]"},
+        "custom_tags": {"ResourceClass": "SingleNode"}
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "task_key": "e11_le",
+      "job_cluster_key": "classico",
+      "notebook_task": {
+        "notebook_path": "<git_folder_fabrica>/fabrica/experimentos/notebooks/e11_le",
+        "source": "WORKSPACE",
+        "base_parameters": {"run_id": "{{job.parameters.run_id}}"}
+      }
+    },
+    {
+      "task_key": "e12_git",
+      "job_cluster_key": "classico",
+      "notebook_task": {
+        "notebook_path": "<git_folder_fabrica>/fabrica/experimentos/notebooks/e12_git",
+        "source": "WORKSPACE",
+        "base_parameters": {"dias": "{{job.parameters.dias}}", "pr_teste": "{{job.parameters.pr_teste}}"}
+      }
+    }
+  ]
+}
