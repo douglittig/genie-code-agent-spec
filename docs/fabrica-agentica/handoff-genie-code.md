@@ -35,7 +35,7 @@ Vêm do que Factory, Warp, GitHub, OpenAI e Anthropic publicaram em comum. Toda 
 | R8 | A fábrica é código, versionada e testada | Mudança em prompt, skill, schema ou gate passa pelos evals no CI |
 | R9 | Permissão mínima e identidade separada | Cada papel com seu service principal; o agente não alcança credencial de escrita nem o código dos gates |
 | R10 | Autonomia se conquista medindo | Sem automerge na PoC; todo agente que decide ou julga passa por à mão → sombra → automatizado (seção 8); o score de risco só ordena a fila |
-| R11 | Medir a fábrica: custo, retrabalho, incidente por mudança | `fabrica.execucoes` preenchida pelo Job B a partir da Jobs API e do billing; uma meta de velocidade e uma de qualidade, comparadas com a linha de base do degrau 0 |
+| R11 | Medir a fábrica: custo, retrabalho, incidente por mudança | `fabrica.execucoes` preenchida pelo Job B a partir da Jobs API e do billing; uma meta de velocidade (issue criada → PR mesclado) e uma de qualidade (taxa de merge sem arrependimento em 30 dias), comparadas com a linha de base do degrau 0 |
 | R12 | Não depender de um modelo nem de um harness | Prompts e schemas independentes da ferramenta; alternativa documentada |
 | R13 | O humano continua dono: intenção, critério e consequência | PR e deploy em produção sempre com aprovação humana nomeada |
 
@@ -197,7 +197,13 @@ Na PoC nenhum agente sai da sombra. Passar para automatizado é decisão do dono
 | Deploy: release | PR mesclado → em produção | Histórico de PR, deploy do bundle |
 | Maintain | Problema detectado → correção em produção | Incidentes, alertas, `system.lakeflow` |
 
-**Aceite:** os nove experimentos registrados com evidência; nenhuma condição de parada aberta; CI do repo rodando `pytest` e fazendo o deploy do target `fabrica`; em `docs/fabrica/decisoes.md`, a etapa que mais espera, o dono dela, a meta de velocidade (tempo dessa etapa, ou issue → PR mesclado) e a de qualidade (taxa de merge sem arrependimento em 30 dias), e a ordem dos degraus (D12).
+**Meta de velocidade: issue criada → PR mesclado.** Em dias corridos, com mediana e p85 por mês, das issues do time-piloto que terminaram em PR mesclado. A issue se liga ao PR pela chave no título ou na branch; com mais de um PR, conta o último merge. PR sem chave fica fora, e a fração que ficou fora vai para `docs/fabrica/decisoes.md`. Linha de base e comparação usam o mesmo recorte (mesmo time, mesmos tipos de issue), e o alvo da mediana é escrito depois da linha de base.
+- **Um número de ponta a ponta**, porque meta de etapa engana: acelerar uma etapa só leva a fila para a seguinte (D12).
+- **Começa na criação da issue** para pegar a triagem e a detecção. O backlog parado aparece no p85 sem puxar a mediana.
+- **Termina no merge** porque CI e release são da plataforma e nenhum degrau os encurta. Mesclado → produção continua medido na tabela acima.
+- **O tempo da etapa que mais espera** vira meta de etapa: diz onde agir, não se a fábrica deu certo.
+
+**Aceite:** os nove experimentos registrados com evidência; nenhuma condição de parada aberta; CI do repo rodando `pytest` e fazendo o deploy do target `fabrica`; em `docs/fabrica/decisoes.md`, a etapa que mais espera, o dono dela, a meta de velocidade (issue criada → PR mesclado, com o alvo da mediana e a fração de PR sem chave), a de qualidade (taxa de merge sem arrependimento em 30 dias) e a ordem dos degraus (D12).
 
 ### Degrau 1 · Triagem só leitura
 
@@ -249,7 +255,7 @@ O juiz não fica em sombra pura: pelo D6, reprovado para o run e não abre PR. P
 | Ferramenta | Passo |
 |---|---|
 | CLI | CI com DABs para deploy depois do merge; medição pós-deploy (30 min: contagem, chaves, nulos, duplicidade, expectations); rollback por `RESTORE` ensaiado |
-| CLI | Painel sobre `execucoes` e `linha_base`: tempo da etapa-gargalo contra a linha de base, custo por mudança, rodadas do juiz, correções pós-PR, taxa de merge sem arrependimento (sem incidente nem rollback em 30 dias) |
+| CLI | Painel sobre `execucoes` e `linha_base`: issue criada → PR mesclado (mediana e p85) e tempo da etapa-gargalo contra a linha de base, custo por mudança, rodadas do juiz, correções pós-PR, taxa de merge sem arrependimento (sem incidente nem rollback em 30 dias) |
 | UI | Se liberado, testar o Genie ZeroOps em Beta como sinal de entrada |
 
 **Aceite (proposto):** 1 rollback ensaiado; painel com 30 dias de dados; a matriz de 30 dias aplicada e a decisão registrada.
@@ -349,7 +355,7 @@ CREATE TABLE IF NOT EXISTS <catalogo_dev>.fabrica.execucoes (
 ```sql
 CREATE TABLE IF NOT EXISTS <catalogo_dev>.fabrica.linha_base (
   item_id           STRING,          -- issue_id ou pr_id
-  etapa             STRING,          -- plan, design, build, ci, review, release, maintain
+  etapa             STRING,          -- plan, design, build, ci, review, release, maintain, ponta_a_ponta (issue criada → PR mesclado)
   inicio            TIMESTAMP,
   fim               TIMESTAMP,
   horas_espera      DECIMAL(18,2),
