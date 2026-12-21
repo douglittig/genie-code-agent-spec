@@ -1,9 +1,9 @@
 ---
 name: databricks-apps
-description: "Build apps on Databricks Apps platform. Use when asked to create data apps, analytics tools, or custom interactive visualizations. A plain \"create a dashboard\" request means a managed AI/BI (Lakeview) dashboard → use databricks-aibi-dashboards, not this skill. Evaluates data access patterns (analytics vs Lakebase synced tables) before scaffolding. Invoke BEFORE starting implementation."
+description: "Build and change apps on the Databricks Apps platform (AppKit). Use when asked to create data apps, analytics tools, or custom interactive visualizations, and when changing an existing AppKit app (its package.json uses @databricks/appkit): adding or changing a page, form, chart, table or query, fixing a page, keeping it type-checking, reviewing it, or deploying it. For a Python app (FastAPI, Flask, Dash, Streamlit, Gradio), use databricks-apps-python. A plain \"create a dashboard\" request means a managed AI/BI (Lakeview) dashboard → use databricks-aibi-dashboards, not this skill. Evaluates data access patterns (analytics vs Lakebase synced tables) before scaffolding. Invoke BEFORE starting implementation."
 compatibility: Requires databricks CLI (>= v0.294.0)
 metadata:
-  version: "0.1.6"
+  version: "0.1.7"
   cli_command_groups: "apps"
   project_files: "app.yaml, app.yml, */app.yaml, */app.yml"
 parent: databricks-core
@@ -42,11 +42,14 @@ Build apps that deploy to Databricks Apps platform.
 | Using `useAnalyticsQuery` | [AppKit SDK](references/appkit/appkit-sdk.md) |
 | Querying a governed UC Metric View | [Metric Views Guide](references/appkit/metric-views.md) |
 | Adding API endpoints | [Custom Endpoints Guide](references/appkit/custom-endpoints.md) |
+| Typed OLTP schema, transactions and authorized operations (beta) | [Database Plugin](references/appkit/database.md) |
+| Database migrations, dev branches and `appkit db` commands | [Database Workflow](references/appkit/database-workflow.md) |
 | Using Lakebase (OLTP database) | [Lakebase Guide](references/appkit/lakebase.md) |
 | Adding Genie chat / Genie-powered apps | [Genie Guide](references/appkit/genie.md) — follow the Genie agent workflow below |
 | Calling a foundation model by Unity Catalog name (model services), or a custom model endpoint | [Model Serving Guide](references/appkit/model-serving.md) |
 | Generating or editing images (text-to-image, image-to-image) | [Image Generation Guide](references/appkit/image-generation.md) |
 | Hosting an AI agent, or chat and streaming model calls (**beta**) | [Agents Guide](references/appkit/agents.md) — import from `@databricks/appkit/beta` |
+| Serving the app's tools to MCP clients (Claude, Genie One via Unity Gateway) (**beta**, AppKit 0.114.0 or later) | [MCP Guide](references/appkit/mcp.md) — import from `@databricks/appkit/beta`; scaffold with `databricks apps init --version 0.114.0` or later |
 | Typed data contracts (proto-first design) | [Proto-First Guide](references/appkit/proto-first.md) and [Plugin Contracts](references/appkit/proto-contracts.md) |
 | Managing files in UC Volumes | [Files Guide](references/appkit/files.md) |
 | Triggering / monitoring Lakeflow Jobs from the app | [Jobs Guide](references/appkit/jobs.md) |
@@ -81,7 +84,7 @@ Build apps that deploy to Databricks Apps platform.
 
 ## Data Discovery
 
-Before writing any SQL, unless the user gave every table as `catalog.schema.table`, find the tables with the `databricks-data-discovery` skill, using the app's `--profile` (if that skill isn't installed, use the catalog-scoped search in the parent skill's [Manual Data Exploration](../databricks-core/manual-data-exploration.md)). Then batch `discover-schema` for the tables you need. Do NOT skip `discover-schema`.
+Before writing any SQL, unless the user gave every table as `catalog.schema.table`, find the tables with the `databricks-data-discovery` skill, using the app's `--profile` (if that skill isn't installed, use the catalog-scoped search in the parent skill's [Manual Data Exploration](../databricks-core/manual-data-exploration.md) (skill `databricks-core`, file `manual-data-exploration.md`)). Then batch `discover-schema` for the tables you need. Do NOT skip `discover-schema`.
 
 **State Storage Guidance (evaluate BEFORE the Decision Gate):**
 
@@ -91,7 +94,7 @@ If the user's app description involves storing or persisting data — forms, CRU
 2. If confirmed, **ask whether to reuse an existing Lakebase project or create a new one** (same as the Genie flow below) — never create one silently. Use the **`databricks-lakebase`** skill to obtain the branch and database resource names:
    - **Reusing:** list with `databricks postgres list-projects`, then `list-branches` / `list-databases`, and let the user pick the project, branch, and database; confirm which schema the app will own (a fresh/dedicated schema avoids the service-principal ownership conflict).
    - **Creating:** create a new project (it auto-provisions a `production` branch + `databricks_postgres` database).
-3. Scaffold with `--features lakebase` and pass `--set lakebase.postgres.branch=<BRANCH_NAME> --set lakebase.postgres.database=<DATABASE_NAME>`.
+3. Choose one Postgres plugin. For typed schema and managed migrations, follow the [Database Plugin](references/appkit/database.md), including its manual setup when the template hides `database`. Never register `database()` with `lakebase()` or combine `--features database` with `--features lakebase`. For the legacy pool plugin, scaffold with `--features lakebase` and pass `--set lakebase.postgres.branch=<BRANCH_NAME> --set lakebase.postgres.database=<DATABASE_NAME>`.
 4. If the app **also** reads from Unity Catalog tables, proceed to the Data Access Decision Gate below to determine whether to add `--features analytics` or use Lakebase synced tables.
 
 Do NOT add Lakebase to analytics, dashboard, or visualization apps unless the user explicitly requests persistent write-back storage. Read-only data display, filters, and preferences do not require a database.
@@ -138,7 +141,7 @@ After completing the decision gate above, use this routing table:
 - **Read analytics data → need computation before display**: Still use `useAnalyticsQuery`, transform client-side
 - **Read a governed UC Metric View (semantic layer)**: Use the `useMetricView` hook + `config/metric-views/definitions.json` — see [Metric Views](references/appkit/metric-views.md)
 - **Read lakehouse data at low latency (lookups, search, catalogs)**: Use Lakebase synced tables — see [Lakebase Guide](references/appkit/lakebase.md)
-- **Read/write persistent data (users, orders, CRUD state)**: Use Lakebase via Express routes in `onPluginsReady` — see [Lakebase Guide](references/appkit/lakebase.md)
+- **Read/write persistent data (users, orders, CRUD state)**: Use the [Database plugin](references/appkit/database.md) for typed operations and migrations, or the [Lakebase plugin](references/appkit/lakebase.md) for existing raw-pool apps, not both
 - **Natural language query interface over tables (Genie)**: Use `genie()` plugin — see [Genie Guide](references/appkit/genie.md)
 - **Call a foundation model / UC model service (`system.ai.*`)**: Declare a `uc_securable` (`MODEL_SERVICE`) resource and call the service name on `/ai-gateway/mlflow/v1` — see [Unity Catalog model services](references/appkit/model-serving.md#unity-catalog-model-services) and the `databricks-unity-gateway` skill
 - **Generate or edit images from a prompt**: streaming Express route (or an `agents` tool for chat UIs) + native `fetch` to an image-capable Foundation Model — see [Image Generation Guide](references/appkit/image-generation.md)

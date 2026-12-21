@@ -2,6 +2,8 @@
 
 Use Lakebase when your app needs **persistent read/write storage** — forms, CRUD operations, user-generated data. For analytics dashboards reading from a SQL warehouse, use `config/queries/` instead.
 
+> **Never register `lakebase()` with `database()` or combine `--features lakebase` with `--features database`.** Both bind `LAKEBASE_ENDPOINT`. For typed entities, authorized operations and managed migrations, use the [Database plugin](database.md) instead of this raw-pool workflow.
+
 ## When to Use Lakebase vs Analytics
 
 | Pattern | Use Case | Data Source |
@@ -344,7 +346,7 @@ Delta gold tables  →  Synced tables (read-only)  →  App reads via appkit.lak
 App writes         →  Lakebase OLTP tables        →  optional Lakehouse Sync → Delta
 ```
 
-**Use synced tables when** data is curated in Delta, changes relatively slowly, and must be served at OLTP latency — operational consoles, user-facing apps on gold tables, feature serving, or hybrid read/write patterns. See the **`databricks-lakebase`** skill's [synced-tables.md](../../../databricks-lakebase/references/synced-tables.md) for the full decision checklist.
+**Use synced tables when** data is curated in Delta, changes relatively slowly, and must be served at OLTP latency — operational consoles, user-facing apps on gold tables, feature serving, or hybrid read/write patterns. See the **`databricks-lakebase`** skill's [synced-tables.md](../../../databricks-lakebase/references/synced-tables.md) (skill `databricks-lakebase`, file `references/synced-tables.md`) for the full decision checklist.
 
 > **Security note:** Synced tables do not propagate Unity Catalog fine-grained access control (row filters, column masks). If UC FGAC is critical, use DBSQL with user authorization instead.
 
@@ -380,7 +382,7 @@ app.get('/api/top-pickups', async (_req, res) => {
 });
 ```
 
-> **Do not write to synced tables.** The sync pipeline manages the data — direct writes corrupt the sync state. For mixed read/write patterns, read from synced tables and write to separate app-owned tables. To create synced tables and grant the app's SP read access, see the **`databricks-lakebase`** skill's [synced-tables.md](../../../databricks-lakebase/references/synced-tables.md) and the "Grant app SP access to synced tables" section in its SKILL.md.
+> **Do not write to synced tables.** The sync pipeline manages the data — direct writes corrupt the sync state. For mixed read/write patterns, read from synced tables and write to separate app-owned tables. To create synced tables and grant the app's SP read access, see the **`databricks-lakebase`** skill's [synced-tables.md](../../../databricks-lakebase/references/synced-tables.md) (skill `databricks-lakebase`, file `references/synced-tables.md`) and the "Grant app SP access to synced tables" section in its SKILL.md.
 
 ## Key Differences from Analytics Pattern
 
