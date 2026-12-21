@@ -236,4 +236,4 @@ __marimo__/
 
 # Valores reais da fábrica: só no clone privado de quem adota (fabrica/README.md).
 # Lá, versione com `git add -f ambiente/` uma vez; arquivo já versionado não é ignorado.
-ambiente/
+/ambiente/

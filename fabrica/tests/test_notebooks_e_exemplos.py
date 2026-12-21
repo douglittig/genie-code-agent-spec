@@ -79,7 +79,7 @@ class Exemplos(unittest.TestCase):
     def test_gitignore_protege_ambiente(self):
         # No framework, a CI confere também que `ambiente/` não está versionado (fabrica.yml).
         ignorado = (FABRICA.parent / ".gitignore").read_text(encoding="utf-8").splitlines()
-        self.assertIn("ambiente/", ignorado)
+        self.assertIn("/ambiente/", ignorado)
 
 
 class Sql(unittest.TestCase):

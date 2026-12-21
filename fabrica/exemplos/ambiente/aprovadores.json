@@ -1,0 +1,9 @@
+{
+  "_leia": "Quem aprova o PR de cada fase (D14), por login no provedor de Git. O autor do PR nunca conta como aprovação. Muda só com ok do dono do controle e do tech lead.",
+  "spec":   ["<login_product_owner>", "<login_tech_lead>"],
+  "adr":    ["<login_tech_lead>", "<login_engenheiro_senior>"],
+  "plano":  ["<login_tech_lead>"],
+  "design": ["<login_tech_lead>", "<login_engenheiro_senior>"],
+  "build":  ["<login_tech_lead>", "<login_engenheiro_senior>"],
+  "minimo_de_aprovacoes": 1
+}

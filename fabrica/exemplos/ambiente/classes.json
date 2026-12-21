@@ -1,0 +1,14 @@
+{
+  "_leia": "Classes de risco (D13). Escrito por um engenheiro sênior e pelo dono do controle, a partir de mudanças recentes; muda só com ok do dono do controle. Padrões em fnmatch, sem diferença de maiúscula.",
+  "critica": {
+    "justificativa": "<por que cada ativo abaixo é crítico: PII, financeiro, consumido por fora, sem histórico>",
+    "ativos": [
+      "<catalogo_prod>.<schema_com_pii>.*",
+      "<catalogo_prod>.<schema>.<tabela_consumida_por_fora>",
+      "resources/*permissions*"
+    ],
+    "padroes_no_patch": ["ALTER TABLE", "DROP ", "GRANT ", "REVOKE ", "TRUNCATE", "mode(\"overwrite\")", ".mode('overwrite')"]
+  },
+  "rotina": {"ativos": ["*"]},
+  "exploracao": {"ativos": ["<catalogo_dev>.<schema_sandbox>.*"]}
+}
