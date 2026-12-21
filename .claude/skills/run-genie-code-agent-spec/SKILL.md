@@ -10,7 +10,7 @@ description: >
 
 # Run: genie-code-agent-spec
 
-Este repo é conteúdo (50 skills em Markdown na raiz), não uma aplicação. "Rodar"
+Este repo é conteúdo (skills em Markdown na raiz), não uma aplicação. "Rodar"
 o projeto = fazer o que o Genie Code/Claude Code faz ao carregar as skills:
 parsear o frontmatter de cada `SKILL.md`. O driver
 [.claude/skills/run-genie-code-agent-spec/driver.py](driver.py) simula isso e
@@ -44,7 +44,7 @@ e campos do `databricks-skills.lock`.
 Saída esperada num repo saudável:
 
 ```
-50 skills parseadas em <raiz>
+<N> skills parseadas em <raiz>
 OK: 0 erros, 0 warning(s)
 ```
 
@@ -73,9 +73,11 @@ localização (`parents[3]`), então ele valida a árvore onde estiver copiado.
   quotada; `sdd-*`/`custom-*` usam block scalar `|` multilinha. O parser do
   driver cobre os dois — não troque por `yaml.safe_load` sem lembrar que não
   há PyYAML garantido no ambiente.
-- **Pasta `sdd-*`/`custom-*` fora do `OWN_SKILLS` é erro fatal**: o workflow
-  de sync semanal apaga qualquer pasta que não esteja na lista. O driver
-  detecta isso mesmo se a pasta ainda não tiver `SKILL.md`.
+- **Pasta `sdd-*`/`custom-*` fora do `OWN_SKILLS` é erro fatal**: sem estar na
+  lista, a pasta é sobrescrita pelo sync semanal se o upstream tiver uma skill
+  de mesmo nome. Fora esse caso o sync não mexe nela: a poda só apaga o que
+  estava no `databricks-skills.lock` anterior. O driver detecta a falta mesmo
+  se a pasta ainda não tiver `SKILL.md`.
 - **`TEMPLATE/` é skill válida mas isenta do índice do README** (é o
   template de criação, não uma skill de uso).
 - **`.claude/` é gitignored exceto `.claude/skills/`** — o carve-out no
@@ -85,8 +87,9 @@ localização (`parents[3]`), então ele valida a árvore onde estiver copiado.
 
 ## Troubleshooting
 
-- **`validate` passou mas o sync apagou uma skill sua** → a pasta não estava
-  em `OWN_SKILLS` quando o workflow rodou; o driver só protege se for rodado
-  antes do merge. Rode `validate` em todo PR que criar pasta `sdd-*`/`custom-*`.
+- **O sync sobrescreveu uma skill sua** → o upstream tem uma skill de mesmo
+  nome e a pasta não estava em `OWN_SKILLS` quando o workflow rodou; o driver
+  só protege se for rodado antes do merge. Rode `validate` em todo PR que criar
+  pasta `sdd-*`/`custom-*`.
 - **`no matches found: .../skills/*/SKILL.md` no zsh** → glob sem match
   aborta o comando no zsh (sem nullglob). Use o driver em vez de globs soltos.

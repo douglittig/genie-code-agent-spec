@@ -366,6 +366,7 @@ Skills ficam na **raiz do repositório** — cada skill é uma pasta com `SKILL.
 | [`databricks-ai-functions`](databricks-ai-functions/) | Funções AI nativas do Databricks SQL (`ai_classify`, `ai_extract`, `ai_summarize`, etc.) em pipelines SQL e PySpark |
 | [`databricks-ai-runtime`](databricks-ai-runtime/) | AI Runtime (`databricks air`): submeter e acompanhar workloads de treino em GPU serverless |
 | [`databricks-genie-agents`](databricks-genie-agents/) | Genie Agents (antigos Genie Spaces) sobre tabelas UC, Metric Views e documentos; substitui Knowledge Assistant e Supervisor Agent |
+| [`databricks-genie-agents-geospatial`](databricks-genie-agents-geospatial/) | Complemento geoespacial do `databricks-genie-agents`: tabelas com GEOMETRY, WKT/WKB, lat/lon ou H3 e perguntas de proximidade, área e região |
 | [`databricks-ml-training`](databricks-ml-training/) | Treino de modelos (XGBoost, scikit-learn, PyTorch) com Optuna, aliases @prod/@challenger, feature tables e batch scoring |
 | [`databricks-mlflow-evaluation`](databricks-mlflow-evaluation/) | Avaliação de agentes GenAI com MLflow 3: `mlflow.genai.evaluate()`, scorers e otimização de prompts |
 | [`databricks-mlflow-tracing`](databricks-mlflow-tracing/) | Tracing e observabilidade com MLflow: instrumentar apps e agentes GenAI, analisar traces e métricas |
@@ -379,8 +380,10 @@ Skills ficam na **raiz do repositório** — cada skill é uma pasta com `SKILL.
 |-------|-----------|
 | [`databricks-data-discovery`](databricks-data-discovery/) | Achar e consultar dados via Genie: "que tabelas existem", "onde vive X", perguntas em linguagem natural e geração de SQL |
 | [`databricks-dbsql`](databricks-dbsql/) | Databricks SQL: SQL warehouses, SQL scripting, stored procedures e performance tuning |
+| [`databricks-genie-migrate`](databricks-genie-migrate/) | Conversão de código SQL para o Databricks pelas APIs do Genie Migrate: projetos, arquivos em lote, resultados e reconversão com skills de conversão do usuário |
 | [`databricks-iceberg`](databricks-iceberg/) | Apache Iceberg no Databricks: Managed Iceberg, Uniform, Iceberg REST Catalog e interop |
-| [`databricks-lakeflow-connect`](databricks-lakeflow-connect/) | Ingestão gerenciada com Lakeflow Connect (Salesforce, Workday, ServiceNow, SQL Server, CDC de Postgres/MySQL) |
+| [`databricks-lakeflow-connect`](databricks-lakeflow-connect/) | Ingestão gerenciada com Lakeflow Connect de bancos de dados (SQL Server, PostgreSQL, MySQL, Oracle) para o Unity Catalog, por CDC ou por query |
+| [`databricks-lakeflow-connect-saas`](databricks-lakeflow-connect-saas/) | Ingestão com Lakeflow Connect de apps SaaS (Salesforce, Workday, ServiceNow, SharePoint, Jira e mais de 70 outros), Kafka e RabbitMQ para o Unity Catalog |
 | [`databricks-metric-views`](databricks-metric-views/) | Metric views no Unity Catalog: KPIs e métricas de negócio padronizadas em YAML |
 | [`databricks-pipelines`](databricks-pipelines/) | Lakeflow Spark Declarative Pipelines (antigo DLT): batch e streaming em Python/SQL, Auto CDC |
 | [`databricks-spark-structured-streaming`](databricks-spark-structured-streaming/) | Structured Streaming em produção: Kafka, Real-Time Mode, triggers, stateful, checkpoints e joins |
@@ -402,6 +405,7 @@ Skills ficam na **raiz do repositório** — cada skill é uma pasta com `SKILL.
 | [`databricks-sandbox`](databricks-sandbox/) | Sandbox serverless sob demanda para rodar código gerado por agente ou não confiável |
 | [`databricks-serverless`](databricks-serverless/) | Compute serverless para jobs, pipelines e DABs (STANDARD ou PERFORMANCE_OPTIMIZED); carregar antes de escrever o job |
 | [`databricks-serverless-migration`](databricks-serverless-migration/) | Migrar notebooks, jobs, pipelines e JARs de compute clássico para serverless |
+| [`databricks-serverless-migration-api`](databricks-serverless-migration-api/) | Migrar jobs para serverless pela Compute Migrations API e CLI: iniciar, acompanhar, revisar e aprovar cada migração |
 | [`databricks-setup-local`](databricks-setup-local/) | Montar ou diagnosticar o `.venv` local (uv) para Databricks Connect, serverless ou bundle |
 
 ### Aplicações
@@ -526,7 +530,7 @@ Arquivos envolvidos:
 ## Estrutura do Repositório
 
 ```
-<skill-name>/                       # 50 skills na raiz (Databricks oficiais + SDD workflow + Python + Spark)
+<skill-name>/                       # uma pasta por skill (Databricks oficiais + SDD workflow + Python + Spark)
 docs/                               # Documentação de referência extraída de fontes Databricks
 gates/                              # pacote sdd-gates: gates do SDD (no Databricks, rodado de um 2º Git Folder)
 .github/workflows/ e scripts/       # CI — sync das skills Databricks (upstream)

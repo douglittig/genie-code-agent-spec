@@ -110,7 +110,7 @@ def check_own_skills(skills):
     declared = set(m.group(1).split())
     actual = {d.name for d in skill_dirs() if d.name.startswith(("sdd-", "custom-"))}
     for s in sorted(actual - declared):
-        errors.append(f"{s}/ é skill própria mas NÃO está em OWN_SKILLS — o sync vai apagá-la")
+        errors.append(f"{s}/ é skill própria mas NÃO está em OWN_SKILLS — o sync a sobrescreve se o upstream tiver uma skill de mesmo nome")
     for s in sorted(declared - actual):
         warnings.append(f"OWN_SKILLS declara '{s}' mas a pasta não existe na raiz")
 
