@@ -7,7 +7,8 @@ projeto; só o --executar roda os comandos da linha **Build**.
 
 Erros (exit 1):
   - falta uma seção obrigatória
-  - o DEFINE não está aprovado na última versão dele, ou o plano cita outra versão do DEFINE
+  - o DEFINE não está aprovado na última versão dele, o conteúdo dele mudou depois da aprovação
+    (hash), ou o plano cita outra versão do DEFINE
   - Matriz de testes sem as colunas do template, vazia, ou com nível que não existe
   - Gates sem os níveis rápido, completo e build, nível sem comando (ou "nenhum — motivo")
   - nenhuma história; história sem pontos, com pontos fora de Fibonacci (1, 2, 3, 5, 8, 13)
@@ -25,7 +26,8 @@ Erros (exit 1):
   - DESIGN sem uma seção obrigatória; DESIGN que cita task ou critério que não existe;
     tabela do DESIGN sem uma coluna; menos de 2 abordagens; abordagem sem a confirmação do
     usuário; risco sem mitigação; dado ruim sem tratamento
-  - com --aprovado: sem aprovação do plano, ou aprovação de uma versão que não é a última
+  - com --aprovado: sem aprovação do plano, aprovação de uma versão que não é a última, ou
+    plano com hash diferente do aprovado
   - com --executar: o mesmo do --aprovado, DESIGN ausente, ou build vermelho antes de mudar
 Avisos (exit 1 só com --estrito):
   - história sem "Como … quero … para …"
@@ -33,6 +35,7 @@ Avisos (exit 1 só com --estrito):
   - Run declarado que nenhuma prova usa
   - task que nenhum componente do DESIGN cita; task ligada a componentes em lugares diferentes
   - {placeholder} do template que sobrou
+  - com --aprovado: linha **Aprovado** do plano sem o hash (`python3 -m sdd_gates hash`)
 
 Uso:
   python3 -m sdd_gates tasks docs/planning/TASKS_<FEATURE>.md [--define …] [--design …]
@@ -113,8 +116,8 @@ def historias(linhas):
     return resultado
 
 
-def confere_define(def_linhas, cit, rel):
-    """O plano só vale sobre uma spec aprovada, e sobre a versão aprovada."""
+def confere_define(def_linhas, cit, rel, def_texto=None):
+    """O plano só vale sobre uma spec aprovada, e sobre a versão e o conteúdo aprovados."""
     ap = md.ultima_aprovacao(def_linhas)
     ultima = md.ultima_versao(def_linhas)
     if ap is None or not ap[1]:
@@ -127,6 +130,10 @@ def confere_define(def_linhas, cit, rel):
         rel.erro("Identificação: a linha DEFINE não diz a versão da spec (ex.: `docs/specs/DEFINE_X.md` — v1.2)")
     elif cit != ap[1]:
         rel.erro(f"o plano foi feito sobre a v{cit} do DEFINE, mas a aprovada é a v{ap[1]}: revise o plano")
+    m = md.HASH_RE.search(md.linha_da_ultima_aprovacao(def_linhas) or "")
+    if def_texto is not None and m and not md.hash_artefato(def_texto).startswith(m.group(1).lower()[:md.TAMANHO_HASH]):
+        rel.erro("o conteúdo do DEFINE mudou depois da aprovação (hash diferente do aprovado): a spec precisa "
+                 "de versão nova e aprovação nova antes do plano")
 
 
 def le_gates(linhas, rel):
@@ -340,11 +347,12 @@ def valida(caminho, def_caminho, des_caminho, aprovado=False, executar=False):
             rel.erro(f"falta a seção '## {nome}'")
 
     # 2. O DEFINE: aprovado, na versão que o plano cita
-    def_linhas = md.prepara(def_caminho.read_text(encoding="utf-8"))
+    def_texto = def_caminho.read_text(encoding="utf-8")
+    def_linhas = md.prepara(def_texto)
     criterios = define.criterios_do_define(def_linhas)
     if not criterios:
         rel.erro(f"{def_caminho.name} sem critérios de aceite: o plano não tem o que cobrir")
-    confere_define(def_linhas, versao_citada(md.campo_da_identificacao(linhas, "DEFINE")), rel)
+    confere_define(def_linhas, versao_citada(md.campo_da_identificacao(linhas, "DEFINE")), rel, def_texto)
 
     # 3. Matriz de testes e níveis de gate
     confere_matriz(linhas, rel)
@@ -370,7 +378,7 @@ def valida(caminho, def_caminho, des_caminho, aprovado=False, executar=False):
 
     # 8. Aprovação do plano (com --aprovado ou --executar)
     if aprovado or executar:
-        md.confere_aprovacao(linhas, rel, "o plano")
+        md.confere_aprovacao(linhas, rel, "o plano", texto=caminho.read_text(encoding="utf-8"))
 
     # 9. Antes da primeira task: o Design existe e o build está verde
     if executar:

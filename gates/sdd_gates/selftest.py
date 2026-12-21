@@ -18,13 +18,17 @@ Códigos de saída: 0 tudo certo, 1 algum mutante sobreviveu ou a base quebrou.
 
 import argparse
 import io
+import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from . import define, md, tasks
+
+from . import define, md, provas, tasks
 
 AQUI = Path(__file__).resolve().parent
 FIXTURES = AQUI / "fixtures"
@@ -63,6 +67,17 @@ def roda_tasks(textos, *args):
         return codigo, buf.getvalue()
 
 
+def aprova(texto):
+    """O texto com o hash da linha **Aprovado** recalculado: a variante de uma fixture que é
+    para passar (ou para reprovar por outro motivo) não pode reprovar só pelo hash."""
+    h = md.hash_artefato(texto)
+    return re.sub(r"(\*\*Aprovado\*\*:[^\n]*?)\s*[—–-]\s*sha256:\s*[0-9a-fA-F]+", rf"\1 — sha256: {h}", texto)
+
+
+def sem_hash(texto):
+    return re.sub(r"\s*[—–-]\s*sha256:\s*[0-9a-fA-F]+", "", texto)
+
+
 def troca(texto, antigo, novo):
     assert antigo in texto, f"mutação não aplicável: {antigo[:60]!r}"
     return texto.replace(antigo, novo, 1)
@@ -76,6 +91,11 @@ def remove_secao(texto, titulo):
 
 # (nome, função que estraga o texto, argumentos do gate, trecho esperado na saída)
 MUTANTES_DEFINE = [
+    ("critério mudado depois da aprovação, sem versão nova",
+     lambda t: troca(t, "DEVE manter só o de maior `atualizado_em`", "DEVE manter só o de menor `atualizado_em`"),
+     ["--aprovado"], "mudou depois da aprovação"),
+    ("aprovação sem o hash (estrito)",
+     sem_hash, ["--aprovado", "--estrito"], "sem o hash do conteúdo aprovado"),
     ("critério sem DEVE",
      lambda t: troca(t, "ENTÃO o pipeline DEVE manter só", "ENTÃO o pipeline mantém só"),
      [], "R1.1 sem DEVE"),
@@ -230,11 +250,62 @@ Prova: `python3 tests/integracao/confere_horario.py --target dev --ate 06:30`
 """
 
 
+# As mesmas provas, com comandos que rodam em qualquer lugar: o gate provas roda cada um.
+PROVAS_EXEC = """## Provas
+
+**Build**: `python3 -c "print('build ok')"`
+**Run unit**: `python3 -c "print('t::r1_1 PASSED'); print('t::r1_2 PASSED'); print('t::r1_3 PASSED'); print('t::r2_2 PASSED')"`
+
+**P1** — Dois eventos do mesmo `pedido_id` viram uma linha, a de maior `atualizado_em` (R1.1)
+Prova: run unit | t::r1_1 PASSED
+
+**P2** — No máximo uma linha por `pedido_id` (R1.2)
+Prova: run unit | t::r1_2 PASSED
+
+**P3** — Rodar duas vezes sobre a mesma partição deixa a mesma contagem (R1.3)
+Prova: run unit | t::r1_3 PASSED
+
+**P4** — `valor_total` nulo ou negativo some, e o event log do update no `dev` conta o descarte (R2.1)
+Prova: `python3 -c "raise SystemExit(0)"`
+
+**P5** — Evento do dia anterior até 02h entra na carga das 05h (R2.2)
+Prova: run unit | t::r2_2 PASSED
+
+**P6** — O update das 05h no `dev` termina antes das 06h30 (R2.3)
+Prova: `python3 -c "print('terminou 06:02')"`
+"""
+P4_VERMELHA = ('Prova: `python3 -c "raise SystemExit(0)"`', 'Prova: `python3 -c "raise SystemExit(1)"`')
+TEM_GIT = shutil.which("git") is not None
+
+
+def com_provas_exec(texto):
+    """O artefato (DEFINE Médio ou TASKS) com a seção Provas trocada por PROVAS_EXEC."""
+    t = re.sub(r"^## Provas\b.*?(?=^## )", PROVAS_EXEC + "\n", texto, count=1, flags=re.M | re.S)
+    return aprova(t)
+
+
+def roda_provas(arquivos, alvo, args, git=True, sujo=False):
+    """Grava os arquivos numa pasta temporária (um repo git, se `git`) e roda o gate provas no `alvo`."""
+    with tempfile.TemporaryDirectory() as d:
+        for nome, texto in arquivos.items():
+            (Path(d) / nome).write_text(texto, encoding="utf-8")
+        if git and TEM_GIT:
+            for cmd in (["git", "init", "-q"], ["git", "add", "-A"],
+                        ["git", "-c", "user.email=selftest@exemplo", "-c", "user.name=selftest", "commit", "-qm", "base"]):
+                subprocess.run(cmd, cwd=d, check=True, capture_output=True)
+        if sujo:
+            (Path(d) / "mudanca.txt").write_text("não commitada", encoding="utf-8")
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            codigo = provas.main([str(Path(d) / alvo), "--repo", d, *args])
+        return codigo, buf.getvalue()
+
+
 def define_medio(texto):
     """O DEFINE de exemplo no tamanho Médio: mesma spec, com a seção Provas."""
     t = re.sub(r"^\| \*\*Tamanho\*\* \|.*$", "| **Tamanho** | Médio — tabela nova num pipeline que já existe |",
                texto, count=1, flags=re.M)
-    return troca(t, "## Aprovação", PROVAS_MEDIO + "\n## Aprovação")
+    return aprova(troca(t, "## Aprovação", PROVAS_MEDIO + "\n## Aprovação"))
 
 
 MUTANTES_DEFINE_MEDIO = [
@@ -248,7 +319,7 @@ MUTANTES_DEFINE_MEDIO = [
      lambda t: troca(t, "Prova: run unit | tests/unit/test_janela.py", "Prova: run integ | tests/unit/test_janela.py"),
      [], "sem a linha **Run integ**"),
     ("Médio --executar com o build vermelho",
-     lambda t: re.sub(r"^\*\*Build\*\*:.*$", '**Build**: `python3 -c "raise SystemExit(3)"`', t, count=1, flags=re.M),
+     lambda t: aprova(re.sub(r"^\*\*Build\*\*:.*$", '**Build**: `python3 -c "raise SystemExit(3)"`', t, count=1, flags=re.M)),
      ["--executar"], "build vermelho antes de qualquer mudança"),
     ("Médio --executar sem aprovação",
      lambda t: troca(t, '**Aprovado**: 2026-11-02 — v1.0 — usuário: "pode seguir com essa spec"', ""),
@@ -257,7 +328,35 @@ MUTANTES_DEFINE_MEDIO = [
 
 
 # (nome, artefato estragado, função que estraga, argumentos do gate, trecho esperado na saída)
+# (nome, artefato: "medio" | "tasks" | "grande", estraga, args, opções de roda_provas, esperado)
+MUTANTES_PROVAS = [
+    ("linha esperada ausente da saída do Run", "medio",
+     lambda t: troca(t, "print('t::r1_2 PASSED')", "print('t::r1_2 FAILED')"), [], {}, "não apareceu na saída de Run unit"),
+    ("prova solta vermelha", "medio",
+     lambda t: troca(t, *P4_VERMELHA), [], {}, "P4 (R2.1) não passou"),
+    ("passeio não roda por código (estrito)", "medio",
+     lambda t: troca(t, "Prova: `python3 -c \"print('terminou 06:02')\"`", "Prova: passeio — a consulta no dev mostra o fim às 06h02"),
+     ["--estrito"], {}, "é passeio e não roda por código"),
+    ("fora de um repositório git (estrito)", "medio", lambda t: t, ["--estrito"], {"git": False},
+     "não é um repositório git"),
+    ("critério que não existe", "medio", lambda t: t, ["--criterio", "R9.9"], {}, "critério R9.9 não existe no DEFINE"),
+    ("--task num DEFINE Médio", "medio", lambda t: t, ["--task", "T2"], {}, "--task vale só no TASKS"),
+    ("prova em formato desconhecido", "medio",
+     lambda t: troca(t, "Prova: run unit | t::r1_1 PASSED", "Prova: rode os testes"), [], {}, "erro de formato"),
+    ("DEFINE Grande", "grande", lambda t: t, [], {}, "as provas ficam no TASKS"),
+    ("task que não existe", "tasks", lambda t: t, ["--task", "T9"], {}, "task T9 não existe no plano"),
+    ("--task T4 com a prova dela vermelha", "tasks",
+     lambda t: troca(t, *P4_VERMELHA), ["--task", "T4"], {}, "P4 (R2.1) não passou"),
+] + ([("árvore com mudança não commitada (estrito)", "medio", lambda t: t, ["--estrito"], {"sujo": True},
+       "mudança não commitada")] if TEM_GIT else [])
+
 MUTANTES_TASKS = [
+    ("task mudada depois da aprovação, sem versão nova", "tasks",
+     lambda t: troca(t, "Janela de atraso: evento do dia anterior até 02h", "Janela de atraso: evento do dia anterior até 03h"),
+     ["--aprovado"], "o conteúdo do plano mudou depois da aprovação"),
+    ("DEFINE mudado depois da aprovação, sem versão nova", "define",
+     lambda t: troca(t, "DEVE manter só o de maior `atualizado_em`", "DEVE manter só o de menor `atualizado_em`"),
+     [], "o conteúdo do DEFINE mudou depois da aprovação"),
     ("seção obrigatória ausente", "tasks",
      lambda t: remove_secao(t, "Histórico de revisões"),
      [], "falta a seção '## Histórico de revisões'"),
@@ -409,7 +508,7 @@ MUTANTES_TASKS = [
      lambda t: None,
      ["--executar"], "falta o DESIGN"),
     ("--executar com o build vermelho", "tasks",
-     lambda t: re.sub(r"^\*\*Build\*\*:.*$", '**Build**: `python3 -c "raise SystemExit(3)"`', t, count=1, flags=re.M),
+     lambda t: aprova(re.sub(r"^\*\*Build\*\*:.*$", '**Build**: `python3 -c "raise SystemExit(3)"`', t, count=1, flags=re.M)),
      ["--executar"], "build vermelho antes de qualquer mudança"),
     ("DESIGN sem Abordagens", "design",
      lambda t: remove_secao(t, "Abordagens"),
@@ -575,14 +674,35 @@ def main(argv=None):
         print("  FALHA  as fixtures do TASKS e do DESIGN deveriam passar limpas:\n" + saida)
         return 1
     medio = define_medio(base["define"])
-    tasks_com_build = re.sub(r"^\*\*Build\*\*:.*$", '**Build**: `python3 -c "print(\'build ok\')"`',
-                             base["tasks"], count=1, flags=re.M)
+    tasks_com_build = aprova(re.sub(r"^\*\*Build\*\*:.*$", '**Build**: `python3 -c "print(\'build ok\')"`',
+                                    base["tasks"], count=1, flags=re.M))
     positivos = [
         ("o TASKS com --executar (Build: nenhum)", roda_tasks(base, "--executar", "--estrito")),
         ("o TASKS com --executar rodando o build", roda_tasks({**base, "tasks": tasks_com_build}, "--executar", "--estrito")),
         ("o DEFINE Médio com --aprovado", roda_define(medio, "--aprovado", "--estrito")),
         ("o DEFINE Médio com --executar rodando o build", roda_define(medio, "--executar", "--estrito")),
     ]
+    status_mudado = aprova(base["define"]).replace("| **Status** | Aprovado |", "| **Status** | Em revisão |")
+    positivos.append(("o DEFINE com o Status mudado depois de aprovar (o hash não muda)",
+                      roda_define(status_mudado, "--aprovado", "--estrito")))
+    medio_exec = com_provas_exec(medio)
+    tasks_exec = com_provas_exec(base["tasks"])
+    arq_medio = lambda t: {"DEFINE_PEDIDOS_DIARIOS.md": t}
+    arq_tasks = lambda t: {"TASKS_PEDIDOS_DIARIOS.md": t, "DEFINE_PEDIDOS_DIARIOS.md": base["define"]}
+    positivos += [
+        ("o gate provas no DEFINE Médio", roda_provas(arq_medio(medio_exec), "DEFINE_PEDIDOS_DIARIOS.md", [])),
+        ("o gate provas só no R1.1, com a P4 vermelha",
+         roda_provas(arq_medio(troca(medio_exec, *P4_VERMELHA)), "DEFINE_PEDIDOS_DIARIOS.md", ["--criterio", "R1.1"])),
+        ("o gate provas no TASKS, só na T2, com a P4 vermelha",
+         roda_provas(arq_tasks(troca(tasks_exec, *P4_VERMELHA)), "TASKS_PEDIDOS_DIARIOS.md", ["--task", "T2"])),
+    ]
+    codigo, saida = roda_provas(arq_medio(medio_exec), "DEFINE_PEDIDOS_DIARIOS.md", ["--json"])
+    try:
+        j = json.loads(saida)
+        bom_json = j["ok"] and len(j["provas"]) == 6 and all(x["ok"] for x in j["provas"]) and j["artefato_sha256"]
+    except (ValueError, KeyError, TypeError):
+        bom_json = False
+    positivos.append(("o gate provas com --json (6 provas, todas ok)", (0 if bom_json and codigo == 0 else 1, saida)))
     for nome, (codigo, saida) in positivos:
         if codigo != 0:
             print(f"  FALHA  {nome} deveria passar limpo:\n" + saida)
@@ -605,10 +725,22 @@ def main(argv=None):
     ok &= roda_mutantes("tasks", [(n, (alvo, f), args, esp) for n, alvo, f, args, esp in MUTANTES_TASKS],
                         roda_um_tasks, a.verbose)
 
+    artefatos = {"medio": ("DEFINE_PEDIDOS_DIARIOS.md", medio_exec, arq_medio),
+                 "grande": ("DEFINE_PEDIDOS_DIARIOS.md", base["define"], arq_medio),
+                 "tasks": ("TASKS_PEDIDOS_DIARIOS.md", tasks_exec, arq_tasks)}
+
+    def roda_um_provas(alvo_estraga, args):
+        alvo, estraga, opcoes = alvo_estraga
+        nome_arq, texto, arquivos = artefatos[alvo]
+        return roda_provas(arquivos(estraga(texto)), nome_arq, args, **opcoes)
+
+    ok &= roda_mutantes("provas", [(n, (alvo, f, o), args, esp) for n, alvo, f, args, o, esp in MUTANTES_PROVAS],
+                        roda_um_provas, a.verbose)
+
     n_define = len(MUTANTES_DEFINE) + len(MUTANTES_DEFINE_MEDIO)
-    total = n_define + len(MUTANTES_TASKS)
+    total = n_define + len(MUTANTES_TASKS) + len(MUTANTES_PROVAS)
     print(f"selftest: {'OK' if ok else 'FALHOU'} — {total} mutantes "
-          f"({n_define} do gate define, {len(MUTANTES_TASKS)} do gate tasks)")
+          f"({n_define} do gate define, {len(MUTANTES_TASKS)} do gate tasks, {len(MUTANTES_PROVAS)} do gate provas)")
     return 0 if ok else 1
 
 
