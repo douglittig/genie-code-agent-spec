@@ -2,7 +2,7 @@
 name: "SDLC AI-native: por onde começar"
 description: "Síntese do artigo da Anthropic de 17/12/2026 que completa o AI-native SDLC playbook: pré-requisitos, metas de velocidade e qualidade, classes de risco, achar o gargalo, piloto em modo sombra, métricas, e onde cada ponto encaixa na fábrica agêntica"
 tipo: guia
-updated_at: 2026-12-18
+updated_at: 2026-12-21
 ---
 
 # SDLC AI-native: por onde começar
@@ -12,6 +12,8 @@ updated_at: 2026-12-18
 **Fonte:** *The path to an AI-native SDLC: where and how to start*, de Louis Claxton, Reshmi Krishna e Bernard Park (Anthropic), publicado em 17/12/2026. Texto bruto em [kb/fontes-fabrica-agentica/anthropic-path-to-ai-native-sdlc.md](../../assets/documentation/fabrica-agentica/anthropic-path-to-ai-native-sdlc.md).
 
 **Par:** é a continuação do [*AI-native SDLC playbook*](../../assets/documentation/fabrica-agentica/anthropic-ai-native-sdlc-playbook.md), já usado no [guia de convergências](guia-convergencias.md). O playbook descreve o estado final, com as 6 etapas e os artefatos `intent.md` → `spec.md` → `plan.md` → diff → PR → incidente. Este artigo responde à pergunta seguinte: por onde começar.
+
+**Ver também:** o [relato do Kiro](kiro-fabrica-estavel-1000-prs.md), de um time que já chegou ao gargalo de review e qualidade.
 
 ## A tese
 
