@@ -363,7 +363,7 @@ Report the ETA, phase, or delay reason to the user instead of guessing, and keep
 
 Don't create a second endpoint to get around either wait: it repeats endpoint and index provisioning, and without `target_qps` it lacks the target capacity.
 
-Load-test only after all three; a load test before `SCALING_CHANGE_APPLIED` doesn't reflect the target capacity. If the loop above hits its deadline, report that target QPS is still applying instead of load testing.
+Load-test only after all three; a load test before `SCALING_CHANGE_APPLIED` doesn't reflect the target capacity. If the loop above hits its deadline, report that target QPS is still applying instead of load testing. After changing the endpoint's Target QPS workload `query_type` (`target_qps_workload`), first check that `scaling_info` reports `query_type` at all: if it doesn't, workload sizing isn't enabled for the endpoint and the value never appears. If it does, wait until `scaling_info["query_type"]` shows the new value, within the loop's deadline. The endpoint can keep settling after that, so use a ramped load test whose lower stages warm it up before the stage you measure. If results look worse than expected, rerun once later; if that run still looks worse, report both results and follow its verdict, or ask the user.
 
 ## Search Quality Evaluation (Beta)
 
@@ -454,8 +454,8 @@ index = client.create_delta_sync_index(
 ## Related Skills
 
 - **databricks-model-serving** - Deploy agents that use VectorSearchRetrieverTool
-- **[databricks-ml-training](../databricks-ml-training/SKILL.md)** - Author and deploy a `ResponsesAgent` that uses an AI Search retriever
-- **[databricks-genie-agents](../databricks-genie-agents/SKILL.md)** - No-code document Q&A: a Genie Agent with a UC volume (replaces the legacy Knowledge Assistant); hand-roll AI Search only for custom retrieval
-- **[databricks-unstructured-pdf-generation](../databricks-unstructured-pdf-generation/SKILL.md)** - Generate documents to index in AI Search
-- **[databricks-unity-catalog](../databricks-unity-catalog/SKILL.md)** - Manage the catalogs and tables that back Delta Sync indexes
+- **[databricks-ml-training](../databricks-ml-training/SKILL.md) (skill `databricks-ml-training`)** - Author and deploy a `ResponsesAgent` that uses an AI Search retriever
+- **[databricks-genie-agents](../databricks-genie-agents/SKILL.md) (skill `databricks-genie-agents`)** - No-code document Q&A: a Genie Agent with a UC volume (replaces the legacy Knowledge Assistant); hand-roll AI Search only for custom retrieval
+- **[databricks-unstructured-pdf-generation](../databricks-unstructured-pdf-generation/SKILL.md) (skill `databricks-unstructured-pdf-generation`)** - Generate documents to index in AI Search
+- **[databricks-unity-catalog](../databricks-unity-catalog/SKILL.md) (skill `databricks-unity-catalog`)** - Manage the catalogs and tables that back Delta Sync indexes
 - **databricks-pipelines** - Build Delta tables used as AI Search sources

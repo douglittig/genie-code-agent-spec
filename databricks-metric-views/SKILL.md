@@ -3,7 +3,7 @@ name: databricks-metric-views
 description: "Unity Catalog metric views: define, create, query, and manage governed business metrics in YAML. Use when building standardized KPIs, revenue metrics, order analytics, or any reusable business metrics that need consistent definitions across teams and tools."
 compatibility: Requires databricks CLI (>= v1.0.0)
 metadata:
-  version: "0.1.1"
+  version: "0.1.2"
 parent: databricks-core
 ---
 
@@ -94,10 +94,10 @@ See the official [metric view bundle example](https://github.com/databricks/bund
 
 ## Related Skills
 
-- **[databricks-genie-agents](../databricks-genie-agents/SKILL.md)** — create, manage, and validate Genie Agents that consume the metric views built here. Metric-view design rules for Genie are in [create-patterns.md §Genie Design Rules](references/create-patterns.md#genie-design-rules); query rules are in [query-patterns.md](references/query-patterns.md).
-- **[databricks-aibi-dashboards](../databricks-aibi-dashboards/SKILL.md)** — build AI/BI dashboards on top of metric views.
-- **[databricks-data-discovery](../databricks-data-discovery/SKILL.md)** — explore data before creating metric views; answer questions across your workspace.
-- **[databricks-dabs](../databricks-dabs/SKILL.md)** — source-control and deploy metric view SQL definitions via bundle-managed jobs.
+- **[databricks-genie-agents](../databricks-genie-agents/SKILL.md) (skill `databricks-genie-agents`)** — create, manage, and validate Genie Agents that consume the metric views built here. Metric-view design rules for Genie are in [create-patterns.md §Genie Design Rules](references/create-patterns.md#genie-design-rules); query rules are in [query-patterns.md](references/query-patterns.md).
+- **[databricks-aibi-dashboards](../databricks-aibi-dashboards/SKILL.md) (skill `databricks-aibi-dashboards`)** — build AI/BI dashboards on top of metric views.
+- **[databricks-data-discovery](../databricks-data-discovery/SKILL.md) (skill `databricks-data-discovery`)** — explore data before creating metric views; answer questions across your workspace.
+- **[databricks-dabs](../databricks-dabs/SKILL.md) (skill `databricks-dabs`)** — source-control and deploy metric view SQL definitions via bundle-managed jobs.
 
 ## Resources
 

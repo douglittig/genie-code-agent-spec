@@ -1,4 +1,6 @@
-"""SVG drawing for pipeline-graph-renderer.py, styled like the workspace pipeline graph. Python 3.10+."""
+"""SVG drawing for pipeline-graph-renderer.py, styled like the workspace pipeline graph."""
+
+from __future__ import annotations
 
 import textwrap
 import unicodedata
@@ -182,7 +184,7 @@ def render_svg(
             element("text", kind, x=x + 46, y=y + 36, font_size=11, fill=SUBTLE)
         else:
             name_text = element("text", fit(label, w - 76, 7), x=x + 46, y=y + 29.5, font_size=13, fill=TEXT)
-        element("title", label, name_text)
+        element("title", label if is_source else node.name, name_text)
         if status:
             icon(icon_name, x + w - 27, y + 17.5, icon_color)
         if footer:
