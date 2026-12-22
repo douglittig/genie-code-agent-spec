@@ -13,8 +13,8 @@ está em `fabrica/README.md` e em `fabrica/degraus/`.
 - Mudou fabrica/ ou skill: a mudança nasce no framework, não neste clone; aqui só se atualiza a versão.
 - Prompt de tarefa Genie Code: edite em fabrica/prompts/, suba a versão no cabeçalho e avise que
   precisa ser colado na UI do Job A.
-- Mudou fabrica/: avise que o Job A precisa apontar para o novo commit (SHA) e que a variável
-  `commit_gates` do bundle muda junto.
+- Mudou fabrica/: avise que o Job A precisa apontar para o novo commit (SHA) e que
+  `job_a.commit` de `ambiente/variaveis.json` muda num PR seguinte (degrau 1, passo 1.3).
 - Resultado de experimento vai para ambiente/experimentos.md com data e evidência.
 - ambiente/classes.json, ambiente/aprovadores.json e ambiente/REVIEW.md: só com ok do dono.
 - Valor real (host, catálogo, job, pessoa) só em ambiente/. Nunca faça push deste clone para o framework.

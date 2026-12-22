@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 
 from databricks.sdk import WorkspaceClient
 
-from fabrica_core import config, entrega, execucoes, jira, jobs
+from fabrica_core import config, entrega, execucoes, jobs
 from fabrica_core.http import Http, HttpSdk
 
 dbutils.widgets.text("janela_dias", "7")
@@ -38,26 +38,17 @@ if not spark.catalog.tableExists(tabela):
 
 ja = {r.job_run_id for r in spark.sql(f"SELECT DISTINCT job_run_id FROM {tabela} WHERE etapa = 'entrega'").collect()}
 desde_ms = int((time.time() - janela * 86400) * 1000)
-agora = datetime.now(timezone.utc)
-linhas, resumo = [], []
-for r in jobs.runs_terminados(api, job_a_id, desde_ms):
-    if str(r["run_id"]) in ja:
-        continue
-    run_ = jobs.run(api, r["run_id"])
-    gate = next((t for t in run_.get("tasks", []) if t.get("task_key") == "gate_contrato"), None)
-    saida = jobs.saida(api, gate["run_id"]) if gate and jobs.estado(gate) == "SUCCESS" else {}
-    url = f"{cfg['workspace_url'].rstrip('/')}/jobs/{run_['job_id']}/runs/{run_['run_id']}"
-    res = entrega.processa(run_, saida, cfg, classes, run_url=url, agora=agora)
-    if res["comentario"] and not entrega.ja_comentado(jira.comentarios(http_jira, res["issue_id"]), run_["run_id"]):
-        jira.comenta(http_jira, res["issue_id"], res["comentario"])
-    linhas += res["linhas"]
-    resumo.append({"run_id": run_["run_id"], "issue_id": res["issue_id"], "resultado": res["resultado"],
-                   "erros": res.get("erros", [])})
+runs = jobs.runs_terminados(api, job_a_id, desde_ms)
+linhas, resumo, falhas = entrega.ronda(api, http_jira, runs, ja, cfg, classes, agora=datetime.now(timezone.utc))
 
 # COMMAND ----------
 
 if linhas:
     spark.createDataFrame(linhas, schema=execucoes.SCHEMA_DDL).createOrReplaceTempView("novas_execucoes")
     spark.sql(execucoes.merge(tabela, "novas_execucoes"))
-print(json.dumps(resumo, ensure_ascii=False, indent=2))
+print(json.dumps({"processados": resumo, "falhas": falhas}, ensure_ascii=False, indent=2))
+if falhas:
+    # Depois do MERGE: o que deu certo já está gravado, e o run fica vermelho para alguém olhar.
+    raise Exception("runs que não deu para processar (a próxima ronda tenta de novo): "
+                    + json.dumps(falhas, ensure_ascii=False))
 dbutils.notebook.exit(json.dumps({"processados": len(resumo), "parados": sum(r["resultado"] == "parado" for r in resumo)}))

@@ -2,7 +2,7 @@
 # Degrau 0 · job "fabrica-linha-base" · Run as <sp_entrega> · compute clássico · deploy pelo bundle.
 # Lê do Jira e do Git os últimos `janela_dias` do time-piloto e grava o tempo de cada etapa em
 # <catalogo_dev>.fabrica.linha_base. Mede plan, build, review e ponta a ponta; CI, release e
-# manutenção dependem do sistema de cada ambiente (fabrica/degraus/0-preparacao.md, passo 0.9).
+# manutenção dependem do sistema de cada ambiente (fabrica/degraus/0-preparacao.md, passo 0.10).
 
 # COMMAND ----------
 

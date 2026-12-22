@@ -26,10 +26,10 @@ def confere(issue_id, fase, issue, cfg):
     if label not in (f.get("labels") or []):
         erros.append(f"issue sem a label '{label}'")
     permitidos = cfg["jira"].get("autores_permitidos") or []
-    if permitidos:
-        autor = jira.label_adicionada_por(issue, label)
-        if autor not in permitidos:
-            erros.append("a label não foi posta por um autor permitido (jira.autores_permitidos)")
+    if not permitidos:
+        erros.append("jira.autores_permitidos está vazio: sem a lista, qualquer pessoa dispararia o agente")
+    elif jira.label_adicionada_por(issue, label) not in permitidos:
+        erros.append("a label não foi posta por um autor permitido (jira.autores_permitidos)")
     status = ((f.get("status") or {}).get("name") or "").lower()
     if status in STATUS_FECHADOS:
         erros.append(f"issue com status '{status}'")

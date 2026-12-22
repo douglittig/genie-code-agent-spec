@@ -53,6 +53,8 @@ env:
 
 jobs:
   sync:
+    # Clone privado da fábrica não sincroniza sozinho: recebe as skills por merge do framework.
+    if: github.repository == 'douglittig/genie-code-agent-spec'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout deste repo

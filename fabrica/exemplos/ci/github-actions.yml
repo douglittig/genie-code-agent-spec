@@ -1,9 +1,11 @@
 # Modelo de CI do clone privado (<repo_fabrica>), para GitHub Actions: copie para
-# .github/workflows/fabrica.yml do clone. Testa em todo PR e faz o deploy do target `fabrica`
-# só depois do merge na main (degrau 0, aceite). Segredos do repositório:
+# .github/workflows/fabrica-clone.yml do clone (não sobrescreva o fabrica.yml, que é do
+# framework e daria conflito a cada atualização). Testa em todo PR e faz o deploy do target
+# `fabrica` só depois do merge na main (degrau 0, aceite). Se o workspace tem lista de IPs
+# permitidos, troque ubuntu-latest por um runner da sua rede no job de deploy. Segredos:
 #   DATABRICKS_HOST, DATABRICKS_CLIENT_ID e DATABRICKS_CLIENT_SECRET (OAuth M2M do SP do CI,
 #   o `bundle.sp_deploy` de ambiente/variaveis.json).
-name: fabrica
+name: fabrica-clone
 
 on:
   pull_request:
@@ -46,6 +48,7 @@ jobs:
       - name: Deploy do target fabrica
         working-directory: fabrica
         run: |
-          eval "$(python3 bundle_vars.py)"
+          vars="$(python3 bundle_vars.py)"   # separado do eval, que engoliria o erro
+          eval "$vars"
           databricks bundle validate -t fabrica
           databricks bundle deploy -t fabrica

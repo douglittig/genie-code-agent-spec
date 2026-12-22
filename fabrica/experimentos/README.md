@@ -40,6 +40,10 @@ Na UI, no `fabrica-teste-agente`:
 
 Troque o prompt da tarefa `agente` a cada experimento e anote a versão no registro.
 
+**Rode só as tarefas do experimento.** Em **Run now with different settings**, desmarque as outras. Um run completo sobe os dois clusters e repete o `e09_rede` e o `e11_gate` sem necessidade. O E2 usa `agente` e `e02_resposta`; o E9, `agente` e `e09_rede`; o E11, `agente` e `e11_gate`.
+
+Se algo falhar antes do experimento começar, veja a tabela [Se der erro](../degraus/0-preparacao.md#se-der-erro) do degrau 0.
+
 ## E1 · Identidade, skills, memória e MCPs da tarefa
 
 **Prompt da tarefa `agente`:**
@@ -182,7 +186,7 @@ Instale conforme a documentação oficial, rode `genie --version` e faça uma pe
 
 ## E11 · O Job B lê a saída dos gates?
 
-1. Rode o `fabrica-teste-agente` com a tarefa `agente` do E1, e anote o `run_id` do job.
+1. Rode o `fabrica-teste-agente` com as tarefas `agente` (prompt do E1) e `e11_gate`, e anote o `run_id` do job.
 2. No `fabrica-teste-entrega`, rode só a tarefa `e11_le`, com o parâmetro `run_id` = esse run.
 3. Pela CLI, com um perfil OAuth M2M do `<sp_entrega>`: `databricks jobs get-run-output <task_run_id_do_e11_gate> -p <perfil_sp_entrega>`.
 

@@ -257,7 +257,7 @@ Passo a passo: [`fabrica/degraus/1-triagem.md`](../../fabrica/degraus/1-triagem.
 | Ferramenta | Passo |
 |---|---|
 | CLI | Notebooks `fabrica/notebooks/entrada.py` (regex do `issue_id` `^[A-Z][A-Z0-9]+-\d+$`, leitura da issue, sanitização, truncar em 8.000 caracteres, task value `issue_texto`) e `fabrica/notebooks/gate_contrato.py` (termina com `dbutils.notebook.exit`); `fabrica/schemas/triagem.json`; testes com 10 JSONs válidos e 10 inválidos; commit fixado |
-| CLI | Job B mínimo em DABs, agendado de hora em hora em dia útil (cada ronda sobe um cluster), no target `fabrica` (`mode: production`, `run_as` = `<sp_entrega>`, deploy só pelo CI a partir da `main`; em `development` o schedule fica pausado): lê runs novos do Job A pela Jobs API, lê a saída do gate por `get-run-output`, grava em `execucoes` (MERGE), comenta a triagem no Jira como sugestão |
+| CLI | Job B mínimo em DABs, agendado de hora em hora em dia útil (cada ronda sobe um cluster), no target `fabrica` (`mode: production`, `run_as` = `<sp_entrega>`, deploy só pelo CI a partir da `main`; em `development` o schedule fica pausado, e no `fabrica` ele nasce pausado e é ligado por PR quando o Job A existe): lê runs novos do Job A pela Jobs API, lê a saída do gate por `get-run-output`, grava em `execucoes` (MERGE), comenta a triagem no Jira como sugestão |
 | UI | Job A com as etapas 1–3 em job cluster clássico, o gate num cluster só dele; notebooks de Git remoto no commit fixado; *Run as* `<sp_agente>`; parâmetro `issue_id`; colar `fabrica/prompts/triagem.md` |
 | CLI | Disparar: `databricks jobs run-now --json '{"job_id": <job_id>, "job_parameters": {"issue_id": "<id>"}}'` |
 

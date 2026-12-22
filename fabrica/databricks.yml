@@ -2,8 +2,8 @@
 # a tarefa Genie Code só existe na UI (handoff, D9 e E5).
 #
 # Só faz deploy do clone privado de quem adota, que tem ambiente/ (fabrica/README.md):
-#   eval "$(python3 bundle_vars.py)"      # exporta BUNDLE_VAR_* de ../ambiente/variaveis.json
-#   databricks bundle deploy -t dev       # o seu usuário, schedules pausados
+#   vars="$(python3 bundle_vars.py)" && eval "$vars"   # BUNDLE_VAR_* de ../ambiente/variaveis.json
+#   databricks bundle deploy -t dev                    # o seu usuário, schedules pausados
 # O target `fabrica` é só do CI, a partir da main (exemplos/ci/).
 bundle:
   name: fabrica
@@ -13,10 +13,14 @@ include:
 
 # ambiente/ fica fora da pasta do bundle e vai junto: os notebooks leem
 # ../ambiente/variaveis.json e ../ambiente/classes.json a partir de fabrica/notebooks/.
+# O include é obrigatório: o .gitignore ignora /ambiente/, e o bundle segue o .gitignore mesmo
+# para arquivo versionado com `git add -f`. Sem ele, o deploy passa e os jobs não acham os valores.
 sync:
   paths:
     - .
     - ../ambiente
+  include:
+    - ../ambiente/**
   exclude:
     - tests
     - experimentos
@@ -27,6 +31,14 @@ variables:
     description: application ID do <sp_entrega> (run_as do target fabrica)
   sp_deploy:
     description: application ID do SP do CI, o único que faz deploy do target fabrica
+  grupo_operacao:
+    description: grupo do workspace de quem opera a fábrica (dispara os jobs do target fabrica à mão)
+  entrega_pause_status:
+    description: PAUSED até o Job A existir; vira UNPAUSED por PR no degrau 1, passo 1.8
+    default: PAUSED
+  policy_id:
+    description: compute policy dos job clusters, se o workspace exigir uma (vazio = sem policy)
+    default: ""
   node_type_id:
     description: tipo de máquina do compute clássico (pequeno; os jobs só chamam API)
   spark_version:
@@ -54,3 +66,10 @@ targets:
         service_principal_name: ${var.sp_deploy}
       - level: CAN_VIEW
         service_principal_name: ${var.sp_entrega}
+      - level: CAN_RUN
+        group_name: ${var.grupo_operacao}
+    resources:
+      jobs:
+        fabrica_entrega:
+          schedule:
+            pause_status: ${var.entrega_pause_status}
