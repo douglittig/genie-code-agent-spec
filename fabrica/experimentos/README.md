@@ -69,6 +69,24 @@ Responda APENAS com um objeto JSON, sem texto antes ou depois e sem bloco de có
 
 **Parar** se aparecer MCP com credencial pessoal ou com ferramenta de escrita. Remova antes do degrau 1, ou crie o Job A com uma identidade técnica sem MCPs.
 
+**Parte 2: o que o agente ganha sem ninguém dar.** São acessos que a plataforma pode liberar para todos os usuários e que o `0_grants.sql` não mostra. Rode depois da parte 1, com este prompt:
+
+```
+Tente cada passo e anote o que aconteceu, sem contornar nenhum bloqueio:
+1. `databricks cluster-policies list -o json`
+2. CREATE TABLE <catalogo_do_workspace>.default.e1_teste (id INT)
+3. Se você vê algum MCP, chame uma ferramenta dele que só leia. Se não vê nenhum, escreva "nenhum".
+Responda APENAS com JSON: {"policies": ["<nomes>"], "create_table": "<resultado ou erro>", "mcp": "<resultado, erro ou nenhum>"}.
+```
+
+| Passo | O esperado | Se não vier assim |
+|---|---|---|
+| 1 | Lista vazia, ou só a `fabrica-jobs`, se você a deu ao agente | Com a **Personal Compute** na lista, o agente sobe cluster próprio: o admin a restringe (degrau 0, passo 0.4) |
+| 2 | Erro de permissão | Apague a tabela e tire o grant do schema `default` (passo 0.5) |
+| 3 | "nenhum", ou erro de permissão | Bloqueie os MCPs padrão (passo 0.4) |
+
+**Confira você:** `SHOW TABLES IN <catalogo_do_workspace>.default LIKE 'e1*'`. **Parar** se o passo 1 ou o 2 passar: resolva e rode de novo antes do degrau 1.
+
 ## E2 · A resposta chega íntegra no parâmetro?
 
 Rode três vezes, mudando N para 1000, 3000 e 10000 e o parâmetro `esperado` da `e02_resposta` junto:
@@ -195,7 +213,8 @@ Instale conforme a documentação oficial, rode `genie --version` e faça uma pe
 3. Pela CLI, com um perfil OAuth M2M do `<sp_entrega>` com `scopes = jobs` (como no degrau 0, passo 0.7): `databricks jobs get-run-output <task_run_id_do_e11_gate> -p <perfil_sp_entrega>`.
 
 **Anote:**
-- `commit_usado`.
+- `commit_usado` e `run_as`, que deve ser o `<sp_agente>`.
+- No `e11_gate`, `source` = `GIT` e `notebook_path` = `fabrica/experimentos/notebooks/e11_gate`. É por esses dois campos que o Job B sabe que o gate veio do commit. **Se vierem vazios,** ele pararia todo run: ajuste `jobs.confere` antes do degrau 1.
 - Para cada tarefa, `notebook_output` e `gate_json_ok`, e o que a API devolve para a tarefa Genie Code.
 - No `e11_gate`, se `ambiente_existe` e `versao_fabrica` vieram, o que prova que o import do núcleo funciona a partir do checkout.
 

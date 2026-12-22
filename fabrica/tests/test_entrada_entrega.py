@@ -50,6 +50,8 @@ class Entrada(unittest.TestCase):
 def run_(estados=("SUCCESS", "SUCCESS", "SUCCESS")):
     tasks = [{"task_key": k, "run_id": i, "state": {"result_state": e}, "start_time": 1, "end_time": 2}
              for i, (k, e) in enumerate(zip(("entrada", "triagem", "gate_contrato"), estados, strict=True))]
+    for t in (tasks[0], tasks[2]):  # a do agente não é notebook
+        t["notebook_task"] = {"notebook_path": f"fabrica/notebooks/{t['task_key']}", "source": "GIT"}
     return {"run_id": 99, "job_id": 11, "git_source": {"git_snapshot": {"used_commit": COMMIT}}, "tasks": tasks,
             "job_parameters": [{"name": "issue_id", "value": "DADOS-12"}, {"name": "fase", "value": "triagem"}]}
 
@@ -80,9 +82,27 @@ class Entrega(unittest.TestCase):
         self.assertIsNone(r["comentario"])
 
     def test_entrada_recusou(self):
-        r = entrega.processa(run_(("FAILED", "UPSTREAM_FAILED", "UPSTREAM_FAILED")), {}, CFG, {})
-        self.assertEqual(r["resultado"], "parado")
-        self.assertEqual(r["linhas"][-1]["erro"], "entrada recusou o run")
+        r = entrega.processa(run_(("FAILED", "UPSTREAM_FAILED", "UPSTREAM_FAILED")), {}, CFG, {},
+                             erro_entrada=f"Exception: {entrada.RECUSA}: issue sem a label 'fabrica'")
+        self.assertEqual((r["resultado"], r["alerta"]), ("parado", False))
+        self.assertEqual(r["linhas"][-1]["erro"], "entrada recusou o run: issue sem a label 'fabrica'")
+
+    def test_queda_nao_encerra_a_issue(self):
+        # Cluster da entrada que não subiu e agente que estourou o tempo: nenhum dos dois é recusa.
+        for estados, erro, causa in ((("FAILED", "UPSTREAM_FAILED", "UPSTREAM_FAILED"), None, "'entrada' terminou em FAILED"),
+                                     (("FAILED", "UPSTREAM_FAILED", "UPSTREAM_FAILED"), "ValueError: 2 linhas", "'entrada' terminou em FAILED"),
+                                     (("SUCCESS", "TIMEDOUT", "UPSTREAM_FAILED"), None, "'triagem' terminou em TIMEDOUT")):
+            r = entrega.processa(run_(estados), {}, CFG, {}, erro_entrada=erro)
+            self.assertEqual((r["resultado"], r["linhas"][-1]["erro"]), ("falhou", causa))
+            self.assertIsNone(r["linhas"][-1]["contrato_valido"])
+
+    def test_gate_do_workspace_para_e_avisa(self):
+        for i in (0, 2):  # a entrada também decide: é ela que confere quem pôs a label
+            rr = run_()
+            rr["tasks"][i]["notebook_task"] = {"notebook_path": "/Workspace/x", "source": "WORKSPACE"}
+            r = entrega.processa(rr, saida({"ok": True, "segue": True, "triagem": TRIAGEM}), CFG, {})
+            self.assertEqual((r["resultado"], r["alerta"], r["triagem"]), ("parado", True, None))
+            self.assertIn("veio do workspace", r["linhas"][-1]["erro"])
 
     def test_contrato_invalido_comenta_o_motivo(self):
         gate = {"ok": False, "segue": False, "erros": ["resposta vazia"], "triagem": None}
@@ -152,6 +172,15 @@ class Ronda(unittest.TestCase):
         doc = {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "[fábrica · run 2]"}]}]}
         (linhas, _, _, _), posts = self._roda(processados={"1"}, comentarios=[{"body": doc}])
         self.assertEqual((len(linhas), posts), (4, []))
+
+    def test_le_o_erro_da_entrada_para_saber_se_foi_recusa(self):
+        def com(erro):
+            r = run_(("FAILED", "UPSTREAM_FAILED", "UPSTREAM_FAILED"))
+            api = HttpFalso({("GET", "/api/2.2/jobs/runs/get"): r, ("GET", "/api/2.2/jobs/runs/get-output"): erro})
+            return entrega.ronda(api, None, [{"run_id": 99}], set(), self.CFG, {})[2][0]["resultado"]
+        self.assertEqual(com({"error": f"Exception: {entrada.RECUSA}: sem label"}), "parado")
+        self.assertEqual(com({"error": "Cluster terminated"}), "falhou")
+        self.assertEqual(com(None), "falhou")  # a API recusou a leitura
 
 
 if __name__ == "__main__":

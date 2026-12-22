@@ -6,6 +6,10 @@ muda. Recusar aqui é barato; o que chega ao agente vira prompt.
 
 from . import config, jira, sanitiza
 
+# Começo da exceção com que a tarefa termina ao recusar. O Job B a procura no erro do run para
+# separar recusa (a issue não pode seguir) de queda (o cluster não subiu, a view sumiu).
+RECUSA = "entrada recusou o run"
+
 STATUS_FECHADOS = ("done", "concluído", "concluido", "fechado", "closed", "resolvido", "resolved", "cancelado")
 
 

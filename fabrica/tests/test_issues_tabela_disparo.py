@@ -94,9 +94,10 @@ class Leitura(unittest.TestCase):
 
 
 class Disparo(unittest.TestCase):
-    def _ronda(self, linhas, vistas=(), run_now=None):
+    def _ronda(self, linhas, vistas=(), run_now=None, quedas=None):
         api = HttpFalso({("POST", "/api/2.2/jobs/run-now"): run_now or (lambda p, c: {"run_id": 900})})
-        return disparo.ronda(api, [issues_tabela.issue(l) for l in linhas], set(vistas), CFG), [c[3] for c in api.chamadas]
+        return disparo.ronda(api, [issues_tabela.issue(l) for l in linhas], set(vistas), quedas or {}, CFG), \
+            [c[3] for c in api.chamadas]
 
     def test_dispara_a_mais_antiga_primeiro_ate_o_limite(self):
         (linhas, resumo, falhas), corpos = self._ronda([linha(5), linha(3), linha(4), linha(1)], vistas={"DADOS-1"})
@@ -120,8 +121,35 @@ class Disparo(unittest.TestCase):
         self.assertEqual([l["issue_id"] for l in linhas], ["DADOS-4"])
         self.assertEqual(falhas[0]["issue_id"], "DADOS-3")
 
+    def test_situacao(self):
+        def l(issue, run, etapa, resultado="ok"):
+            return {"issue_id": issue, "job_run_id": run, "etapa": etapa, "resultado": resultado}
+        encerradas, quedas = disparo.situacao([
+            l("D-1", "1", "disparo"), l("D-1", "1", "entrega"),                              # triada
+            l("D-2", "2", "disparo"),                                                        # em andamento
+            l("D-3", "3", "disparo"), l("D-3", "3", "entrega", "falhou"),                    # caiu
+            l("D-4", "4", "entrega", "falhou"), l("D-4", "5", "disparo"),                    # caiu, e já foi de novo
+            l("D-5", "6", "entrega", "falhou"), l("D-5", "7", "entrega", "falhou"),
+            l("D-6", "8", "entrega", "parado")])                                             # recusada
+        self.assertEqual(encerradas, {"D-1", "D-2", "D-4", "D-6"})
+        self.assertEqual((quedas["D-3"], quedas["D-5"]), (1, 2))
+
+    def test_queda_volta_para_a_fila_ate_o_limite(self):
+        (_, resumo, _), corpos = self._ronda([linha(3), linha(4)], quedas={"DADOS-3": 2, "DADOS-4": 3})
+        self.assertEqual((resumo["disparadas"], resumo["esgotadas"]), (["DADOS-3"], ["DADOS-4"]))
+        # Token novo: com o da primeira vez, a API devolveria o run que caiu.
+        self.assertEqual([c["idempotency_token"] for c in corpos], ["triagem-DADOS-3-3"])
+
     def test_condicao(self):
         self.assertEqual(disparo.condicao(CFG)[1], {"prefixo": "DADOS-", "label": "fabrica"})
+
+
+class Frescor(unittest.TestCase):
+    def test_extracao_parada(self):
+        hora = 3_600_000
+        self.assertIsNone(issues_tabela.envelhecida(100 * hora, 172 * hora, 72))
+        self.assertIn("tem 73 h", issues_tabela.envelhecida(100 * hora, 173 * hora, 72))
+        self.assertIn("nenhuma issue", issues_tabela.envelhecida(None, 0, 72))
 
 
 class Config(unittest.TestCase):
@@ -134,7 +162,9 @@ class Config(unittest.TestCase):
         for cfg, trecho in (({"jira": {"fonte": "Api"}}, "fonte desconhecida"),
                             ({"jira": {"comenta": "false"}}, "jira.comenta precisa ser true ou false"),
                             ({"jira": {"fonte": "api"}, "disparo": {"ligado": True}}, "só vale com jira.fonte = tabela"),
-                            ({"jira": {}, "disparo": {"ligado": True, "max_por_ronda": 0}}, "max_por_ronda")):
+                            ({"jira": {}, "disparo": {"ligado": True, "max_por_ronda": 0}}, "max_por_ronda"),
+                            ({"jira": {}, "disparo": {"ligado": True, "max_tentativas": "3"}}, "max_tentativas"),
+                            ({"jira": {"frescor_max_horas": 0}}, "frescor_max_horas")):
             self.assertIn(trecho, " ".join(config._confere_jira(cfg)))
 
 

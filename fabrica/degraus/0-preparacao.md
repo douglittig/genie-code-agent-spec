@@ -20,12 +20,13 @@ Estes itens dependem de outra pessoa e costumam demorar. Peça todos no primeiro
 |---|---|---|
 | Admin do workspace | Genie Code ligado em Agent mode, com a tarefa **Genie Code** disponível em Jobs | E1 |
 | Admin do workspace | 3 service principals, os papéis e os segredos OAuth deles | 0.4 |
-| Admin do workspace | A compute policy, se ele não deixar criar job cluster sem uma | 0.4 |
+| Admin do workspace | A compute policy só de job, se ele não deixar criar job cluster sem uma | 0.4 |
+| Admin do workspace | O que o agente ganharia sem ninguém dar: a policy Personal Compute, os grants do schema `default` do catálogo do workspace e os MCPs da Databricks | 0.4, 0.5 |
 | Dono do `<catalogo_dev>` | 3 schemas, 1 Volume, 4 tabelas, 4 views e os grants | 0.3, 0.5 |
 | Dono da extração do Jira | As issues em tabela, com o changelog e os comentários; `SELECT` nelas para quem cria a view | 0.3 |
 | Admin da conta | Um orçamento com alerta para o gasto do Genie Code | 0.4 |
 | Admin do Git | `<repo_fabrica>` privado e 2 tokens só leitura (`<repo_fabrica>` e `<repo_time>`) | 0.2, 0.6, 0.7 |
-| Rede e account admin | Saída liberada só para o Git e o que o Databricks exige (e o Jira, se a fábrica usar a API dele); regra de entrada para o CI | 0.1 |
+| Rede e account admin | Saída liberada só para o Git e o que o Databricks exige (e o Jira, se a fábrica usar a API dele); regra de entrada para o CI e para a rede de quem implanta | 0.1 |
 
 **Token do Jira não está na lista.** No padrão, a issue vem de tabelas do Unity Catalog, que uma extração do Jira mantém, e a triagem sai em outra tabela: a fábrica não fala com o Jira. A API é a alternativa, no [passo 0.6](#06--segredos-admin).
 
@@ -49,7 +50,10 @@ As duas travas valem para o workspace inteiro. Decida, com quem cuida delas, ent
 - um **workspace dedicado** à fábrica;
 - **regras negociadas** para o workspace atual.
 
-**Peça junto a regra de entrada.** No plano Enterprise, a API do workspace passa a recusar chamada de fora sem regra de rede: já vale em conta criada desde 17/12/2026 e chega às demais a partir de 15/03/2027. Isso atinge o CI do clone, que faz o deploy, e a automação do Jira, se você a usar.
+**Peça junto a regra de entrada.** No plano Enterprise, a API do workspace passa a recusar chamada de fora sem regra de rede: já vale em conta criada desde 17/12/2026 e chega às demais a partir de 15/03/2027. Vale para usuário e para service principal; só a UI escapa. Isso atinge:
+- **a sua CLI**, que este roteiro usa a partir do passo 0.3;
+- o CI do clone, que faz o deploy;
+- a automação do Jira, se você a usar.
 
 Enquanto as travas não existem, rode só experimento e issue de teste, sem dado sensível. O E9 mede as duas, e é pré-requisito do degrau 1.
 
@@ -125,15 +129,16 @@ O `fabrica_core` e o `sdd_gates` só usam a biblioteca padrão, então o `<volum
 ## 0.4 · Service principals (Admin)
 
 ```bash
-databricks service-principals create --display-name fabrica-agente     # <sp_agente>
-databricks service-principals create --display-name fabrica-entrega    # <sp_entrega>
-databricks service-principals create --display-name fabrica-ci         # bundle.sp_deploy
+databricks service-principals create --json '{"displayName": "fabrica-agente",  "active": true, "entitlements": [{"value": "workspace-access"}]}'   # <sp_agente>
+databricks service-principals create --json '{"displayName": "fabrica-entrega", "active": true, "entitlements": [{"value": "workspace-access"}]}'   # <sp_entrega>
+databricks service-principals create --json '{"displayName": "fabrica-ci",      "active": true, "entitlements": [{"value": "workspace-access"}]}'   # bundle.sp_deploy
 # <sp_disparo> só se a automação do Jira for disparar (degrau 1, passo 1.9).
 # <sp_preparo> no degrau 3; <sp_revisor> só se houver degrau S.
 ```
 
 Anote o `applicationId` de cada um em `ambiente/variaveis.json`, nos lugares indicados, e em `ambiente/decisoes.md`.
 
+- **Entitlements:** diga quais na criação. Sem dizer, a API dá ao SP [os que o grupo `users` tinha](https://docs.databricks.com/aws/en/security/auth/system-group-entitlements-migration), que você não escolheu. Confira o que veio com `databricks service-principals get <id> -o json`.
 - **Run as:** o papel **Service principal: User** é exigido de quem põe o SP como *Run as*. Na UI, é a página do SP, aba de permissões. São dois casos:
   - você, que cria o Job A e os jobs de teste: em `<sp_agente>` e em `<sp_entrega>`;
   - o `fabrica-ci`, que faz o deploy do Job B e da linha de base: em `<sp_entrega>`.
@@ -141,14 +146,28 @@ Anote o `applicationId` de cada um em `ambiente/variaveis.json`, nos lugares ind
 - **Prazo do segredo:** escolha o prazo ao gerar (até 1 ano) e anote a rotação em `ambiente/decisoes.md`. Sem prazo, ele vence em 14 dias em conta criada desde 17/12/2026, e nas demais a partir de 15/03/2027.
 - **Teto de gasto:** o SP paga o Genie Code desde o primeiro uso, porque a franquia mensal é por usuário. Peça ao admin da conta um orçamento com alerta, filtrado pela tag `databricks-product: genie`. Cuidado com **Block usage** num limite compartilhado: ele bloqueia todo mundo daquele escopo, não só a fábrica. E a contagem atrasa: o orçamento avisa, não segura o gasto no centavo.
 - **Quem opera:** crie um grupo com quem vai disparar os jobs à mão e ponha o nome dele em `bundle.grupo_operacao`. O deploy dá a ele permissão de rodar os jobs do target `fabrica`, e nada além disso. Não use `admins`.
-- **Compute policy:** se o workspace só deixa criar job cluster com uma, ponha o ID em `bundle.policy_id` e acrescente `"policy_id": "<id>"` em cada `new_cluster` dos JSON de job deste roteiro. Se ela exigir tags ou fixar máquina, ajuste os `new_cluster` do mesmo jeito.
+- **Compute policy:** se o workspace só deixa criar job cluster com uma, crie uma que sirva **só para job**, com a máquina fixa:
+  ```bash
+  databricks cluster-policies create --name fabrica-jobs --definition '{
+    "cluster_type":   {"type": "fixed", "value": "job"},
+    "node_type_id":   {"type": "fixed", "value": "<node_type_id>"},
+    "is_single_node": {"type": "fixed", "value": true}}'
+  databricks cluster-policies update-permissions <policy_id> --json '{"access_control_list": [
+    {"service_principal_name": "<application_id_do_sp_do_ci>", "permission_level": "CAN_USE"},
+    {"service_principal_name": "<application_id_sp_entrega>", "permission_level": "CAN_USE"}]}'
+  ```
+  O `fabrica-ci` cria os jobs do bundle, e o `<sp_entrega>` os roda: os dois precisam dela. Ponha o ID em `bundle.policy_id` e acrescente `"policy_id": "<id>"` em cada `new_cluster` dos JSON de job deste roteiro.
 - **Genie Code:** só o `<sp_agente>` usa. Os outros SPs não recebem esse acesso.
-- **Sem criar cluster:** o `<sp_agente>` não recebe `allow-cluster-create` nem uso de compute policy. Com qualquer um dos dois, ele subiria um cluster próprio, fora do que a fábrica controla. Confira com `databricks service-principals get <id> -o json` (campo `entitlements`) e nos grupos dele. Quem cria os clusters é a definição do job; se o run do Job A falhar por falta de permissão para criar cluster, anote o erro e resolva com uma compute policy de tamanho fixo, nunca com `allow-cluster-create`.
+- **Sem criar cluster:** o `<sp_agente>` não recebe `allow-cluster-create` nem uso de compute policy. Com qualquer um dos dois, ele subiria um cluster próprio, fora do que a fábrica controla. Confira o campo `entitlements` e os grupos dele. Quem cria os clusters é a definição do job; se o run do Job A falhar por falta de permissão para criar cluster, anote o erro e dê a ele `CAN_USE` na `fabrica-jobs`, nunca `allow-cluster-create`.
+- **Personal Compute:** essa policy vem [liberada para todos os usuários da conta](https://docs.databricks.com/aws/en/admin/clusters/personal-compute) e deixa criar um cluster interativo. Não aparece em `entitlements`. Peça ao admin para restringi-la a um grupo que não tenha os SPs. A documentação não diz se ela alcança service principal: o E1 confere.
+- **MCPs da Databricks:** a partir de meados de dezembro de 2026, uma policy da plataforma (`default_mcp_access`) [dá a todos os usuários da conta](https://docs.databricks.com/aws/en/release-notes/whats-coming) o uso dos MCPs que ela fornece. O admin tira cada um com a tag de sistema `system.block_default_access` = `mcp`. Faça isso antes do E1, que para se aparecer MCP com escrita.
 - **Sem permissão em job:** o `<sp_agente>` não recebe permissão em job nenhum, nem no Job A.
 
 ## 0.5 · Grants (Admin)
 
 Rode [`sql/0_grants.sql`](sql/0_grants.sql). Ele dá só o que a tabela de identidades do handoff (seção 3) permite. No schema `fabrica`, o `<sp_agente>` lê uma view só, a `issues_fabrica`: as issues que alguém marcou com a label. O `<grupo_time_piloto>` é quem vai gravar a decisão humana no degrau 1. A consulta `SHOW GRANTS` no fim confere: nenhum dos dois SPs pode ter `ALL PRIVILEGES` nem `MANAGE`.
+
+**O arquivo não cobre o que vem de fábrica.** Em workspace com Unity Catalog habilitado automaticamente, todo usuário pode [criar tabela, volume e função no schema `default`](https://docs.databricks.com/aws/en/data-governance/unity-catalog/manage-privileges/#workspace-catalog) do catálogo do workspace. O fim do `0_grants.sql` mostra a quem esse acesso foi dado e traz o `REVOKE`. Ele tira o acesso de todo mundo, não só do agente: combine com quem usa o schema, ou aceite o risco por escrito em `ambiente/decisoes.md`.
 
 ## 0.6 · Segredos (Admin)
 
@@ -213,7 +232,8 @@ O Job A lê os notebooks do `<repo_fabrica>` por Git remoto, com a credencial de
    auth_type     = oauth-m2m
    scopes        = workspace
    ```
-3. Com esse perfil, registre a credencial: `databricks git-credentials create <provedor> --git-username <usuario> --personal-access-token <token> -p <perfil_sp_agente>`.
+3. Com esse perfil, registre a credencial: `databricks git-credentials create <provedor_cli> --git-username <usuario> --personal-access-token <token> -p <perfil_sp_agente>`.
+   O `<provedor_cli>` é `gitHub` ou `bitbucketCloud`. Não é o `git.provedor` de `variaveis.json`, que se escreve `github` ou `bitbucket_cloud`.
 4. Apague o segredo OAuth do SP e o perfil depois, e anote a rotação do token em `ambiente/decisoes.md`.
 
 ## 0.8 · Fechar `ambiente/` e criar os Git Folders (Você)
@@ -228,8 +248,8 @@ Leve para a `main` do `<repo_fabrica>` por PR. **O SHA desse merge é o que os j
 
 ```bash
 databricks workspace mkdirs /Workspace/<pasta>      # a pasta de cima precisa existir
-databricks repos create <url_do_repo_fabrica> <provedor> --path /Workspace/<pasta>/fabrica      # <git_folder_fabrica>
-databricks repos create <url_do_repo_fabrica> <provedor> --path /Workspace/<pasta>/sdd-gates    # <git_folder_sdd_gates>, D11
+databricks repos create <url_do_repo_fabrica> <provedor_cli> --path /Workspace/<pasta>/fabrica      # <git_folder_fabrica>
+databricks repos create <url_do_repo_fabrica> <provedor_cli> --path /Workspace/<pasta>/sdd-gates    # <git_folder_sdd_gates>, D11
 databricks repos update <repo_id> --branch main
 # Leitura para os SPs que usam cada pasta:
 databricks repos update-permissions <repo_id_fabrica> --json '{"access_control_list": [
@@ -260,6 +280,8 @@ Siga o [kit de experimentos](../experimentos/README.md). No degrau 0, rode E1, E
    Na pasta do deploy, confira que `files/ambiente/variaveis.json` subiu.
 3. **CI do clone:** copie o modelo de [`exemplos/ci/`](../exemplos/ci/) (GitHub Actions ou Bitbucket Pipelines), com o nome que está no cabeçalho dele. Guarde nos segredos do repositório o host e o OAuth M2M do `fabrica-ci`. O modelo escreve o perfil da CLI com os escopos do passo 0.4; mudou o segredo, mude lá também. Daí em diante, o target `fabrica` só sobe pelo CI, a partir da `main`.
 4. **Primeiro run no target `fabrica`:** depois do deploy pelo CI, alguém do `grupo_operacao` dispara `fabrica-linha-base` pela UI (**Run now**). Confira as linhas de `<catalogo_dev>.fabrica.linha_base`.
+5. **Ligar a linha de base:** ela sobe **pausada**, porque sem o bloco `git` preenchido falharia toda semana. Com o item 4 conferido, mude `bundle.linha_base_pause_status` para `UNPAUSED`, por PR. Ela passa a rodar às segundas, às 6h.
+6. **Teste o aviso de falha.** Os jobs mandam e-mail para `bundle.aviso_email` quando um run falha. Dispare o `fabrica-entrega` uma vez agora: ele falha com "job_a.id vazio", porque o Job A não existe. Se o e-mail não chegar, ninguém vai saber quando a fábrica parar.
 
 O Job B (`fabrica-entrega`) sobe nesse mesmo deploy, **pausado**: o Job A ainda não existe. Ele é ligado no degrau 1, passo 1.8.
 
@@ -288,7 +310,8 @@ A linha de base mede Plan, Build, Review e o ponta a ponta. Para cada etapa que 
 |---|---|---|
 | `placeholder não preenchido em …` | Valor do modelo esquecido em `ambiente/`, ou o SHA do job é anterior ao preenchimento | Preencha, mescle e fixe o SHA novo |
 | `não achei a raiz do clone` ou `ambiente/` não encontrado | `ambiente/` fora do commit (faltou `git add -f`) ou do deploy | `git ls-files ambiente` no clone; no bundle, confira `sync.include` |
-| O cluster é recusado por causa do modo de acesso | O workspace ou a policy não aceita um nó só com `USER_ISOLATION` | Troque por `"data_security_mode": "SINGLE_USER"` e `"single_user_name": "<application ID do Run as>"` e anote. Nesse modo, [ler uma view](https://docs.databricks.com/aws/en/compute/dedicated-limitations) pede `SELECT` nas tabelas de origem (runtime até 15.3) ou workspace com serverless: prefira gravar `issues` e `issues_fabrica` como **tabelas**, com as mesmas colunas, no fim da extração |
+| `'spark.databricks.cluster.profile' is not allowed when choosing an access mode` | Cópia antiga do JSON do job, com o perfil `singleNode` no `spark_conf` | Use o `new_cluster` atual do framework: `kind` e `is_single_node`, sem `spark_conf` |
+| O cluster é recusado por causa do modo de acesso | O workspace ou a policy não aceita um nó só com `USER_ISOLATION` | Troque nos cinco arquivos por `"data_security_mode": "SINGLE_USER"` e `"single_user_name": "<application ID do Run as>"` e anote. Nesse modo, [ler uma view](https://docs.databricks.com/aws/en/compute/dedicated-limitations) pede `SELECT` nas tabelas de origem (runtime até 15.3) ou workspace com serverless: prefira gravar `issues` e `issues_fabrica` como **tabelas**, com as mesmas colunas, no fim da extração |
 | Falta de permissão para criar cluster | A identidade não pode criar cluster sem policy | Compute policy (passo 0.4). Nunca `allow-cluster-create` para o `<sp_agente>` |
 | `CERTIFICATE_VERIFY_FAILED` | Proxy da rede que inspeciona TLS | Instale o certificado da rede no cluster por init script |
 | Tempo esgotado ao chamar Jira ou Git | Firewall, ou saída só por proxy | Libere o host. Com proxy, defina `HTTPS_PROXY` e `NO_PROXY` (com o host do workspace) em `spark_env_vars` do cluster |
@@ -301,6 +324,7 @@ A linha de base mede Plan, Build, Review e o ponta a ponta. Para cada etapa que 
 
 - [ ] E1, E2, E3, E7, E8, E9, E10, E11 e E12 registrados em `ambiente/experimentos.md`, com evidência.
 - [ ] Nenhuma condição de parada aberta.
+- [ ] O aviso de falha chegou em `bundle.aviso_email` (passo 0.10).
 - [ ] As consultas de conferência do `0_issues.sql`: nenhuma issue repetida, e `historico_completo` verdadeiro nas issues com a label.
 - [ ] CI do clone rodando os testes em todo PR e fazendo o deploy do target `fabrica` depois do merge.
 - [ ] `fabrica-linha-base` rodou no target `fabrica`.

@@ -1,5 +1,6 @@
 -- Degrau 0, passo 0.5 · Grants dos service principals (handoff, seção 3). Roda o admin.
--- Principal = application ID do SP, entre crases. Nada além disto: o que não está aqui o SP não tem.
+-- Principal = application ID do SP, entre crases. Nada além disto, fora o que a plataforma dá a
+-- todo usuário: veja o fim do arquivo.
 
 -- <sp_agente>: escreve só no sandbox; lê clones e metadado de produção.
 GRANT USE CATALOG ON CATALOG <catalogo_dev> TO `<application_id_sp_agente>`;
@@ -40,3 +41,11 @@ SHOW GRANTS `<application_id_sp_agente>` ON CATALOG <catalogo_dev>;
 SHOW GRANTS `<application_id_sp_agente>` ON SCHEMA <catalogo_dev>.<schema_sandbox>;
 SHOW GRANTS `<application_id_sp_agente>` ON SCHEMA <catalogo_dev>.fabrica;      -- só USE SCHEMA
 SHOW GRANTS `<application_id_sp_entrega>` ON SCHEMA <catalogo_dev>.fabrica;
+
+-- O que ninguém deu, mas o agente tem. Com o Unity Catalog habilitado automaticamente, todo usuário
+-- do workspace ganha USE CATALOG no catálogo do workspace e CREATE TABLE, VOLUME, MODEL, FUNCTION e
+-- MATERIALIZED VIEW no schema `default` dele. Veja a quem foi dado (coluna Principal) e tire. O REVOKE
+-- vale para TODO MUNDO que usa o schema: combine antes. O E1 (parte 2) confere pelo lado do agente.
+SHOW GRANTS ON SCHEMA <catalogo_do_workspace>.default;
+-- REVOKE CREATE TABLE, CREATE VOLUME, CREATE MODEL, CREATE FUNCTION, CREATE MATERIALIZED VIEW
+--   ON SCHEMA <catalogo_do_workspace>.default FROM `<principal que apareceu>`;

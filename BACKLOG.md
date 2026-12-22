@@ -82,6 +82,13 @@ Usar como base para próximas sessões de trabalho.
 
 ---
 
+### 11. Corrigir o que a revisão de 22/12 achou
+**Contexto:** A [revisão de 22/12](docs/fabrica-agentica/revisao-2026-12-22.md) achou problemas na fábrica, nos gates e nas skills. O lote A, que vinha antes de criar qualquer job, está corrigido.
+**O que falta:** Os lotes B, C e D do resumo da revisão, cada um num PR, com um teste ou mutante que falhe no código antigo. O B vem antes da linha de base; o C vale já, para quem usa o SDD à mão; o D, antes do degrau 3 (item 10).
+**Origem:** Revisão pré-implantação — 2026-12-22.
+
+---
+
 ## Concluídos
 
 | Item | Sessão |

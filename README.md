@@ -444,6 +444,7 @@ Cada fase do workflow SDD é uma skill autocontida (SKILL.md + template próprio
 
 O SDD com gates (v2) é conduzido por uma pessoa no Genie Code, fase a fase. A fábrica leva o mesmo fluxo para jobs. Uma issue com a label `fabrica` dispara um job em que o Genie Code faz uma fase. Gates por código, fora do alcance do agente, conferem o que ele entregou. Outro job, sem agente, entrega o resultado como comentário ou PR. A decisão continua humana, no PR de cada fase.
 
+- **Por onde começar:** [`docs/fabrica-agentica/roteiro.md`](docs/fabrica-agentica/roteiro.md), com a ordem da implantação, o plano de estudos e as lições da [última revisão](docs/fabrica-agentica/revisao-2026-12-22.md).
 - **Desenho:** [`docs/fabrica-agentica/handoff-genie-code.md`](docs/fabrica-agentica/handoff-genie-code.md), com regras, decisões, identidades, experimentos e degraus.
 - **Código e implantação:** [`fabrica/README.md`](fabrica/README.md). Já estão prontos o degrau 0 (preparação, experimentos, linha de base) e o degrau 1 (triagem só leitura). Os degraus seguintes esperam o resultado dos experimentos.
 

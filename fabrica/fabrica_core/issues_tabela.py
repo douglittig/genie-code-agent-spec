@@ -83,3 +83,22 @@ def uma(spark, tabela, issue_id):
     if len(linhas) > 1:
         raise ValueError(f"{tabela}: {len(linhas)} linhas para {issue_id}; a view precisa de uma por issue")
     return linhas[0] if linhas else None
+
+
+def ultima_novidade(spark, tabela, prefixo):
+    """Epoch (ms) da criação, mudança ou comentário mais recente no projeto, ou None sem issue."""
+    r = spark.sql("SELECT unix_millis(max(greatest(criada_em, array_max(historico.quando), array_max(comentarios.criado_em)))) "
+                  f"AS ms FROM {tabela} WHERE startswith(issue_id, :prefixo)", args={"prefixo": prefixo}).collect()
+    return r[0].ms if r else None
+
+
+def envelhecida(ultima_ms, agora_ms, max_horas):
+    """Motivo para desconfiar da extração, ou None. Sem isto, extração parada é uma fábrica verde
+    que não faz nada."""
+    if ultima_ms is None:
+        return "nenhuma issue do projeto na view `issues`: confira a extração do Jira e jira.projeto"
+    horas = (agora_ms - ultima_ms) / 3_600_000
+    if horas <= max_horas:
+        return None
+    return (f"a última novidade nas issues tem {horas:.0f} h (limite: {max_horas} h, em jira.frescor_max_horas). "
+            "A extração do Jira parou, ou o projeto está parado")

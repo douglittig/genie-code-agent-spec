@@ -14,10 +14,9 @@
       "new_cluster": {
         "spark_version": "<spark_version, ex.: 16.4.x-scala2.12>",
         "node_type_id": "<node_type_id pequeno da sua nuvem>",
-        "num_workers": 0,
-        "data_security_mode": "USER_ISOLATION",
-        "spark_conf": {"spark.databricks.cluster.profile": "singleNode", "spark.master": "local[*]"},
-        "custom_tags": {"ResourceClass": "SingleNode"}
+        "kind": "CLASSIC_PREVIEW",
+        "is_single_node": true,
+        "data_security_mode": "USER_ISOLATION"
       }
     }
   ],

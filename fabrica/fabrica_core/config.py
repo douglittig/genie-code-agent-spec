@@ -55,13 +55,18 @@ def _confere_jira(cfg):
             erros.append(f"{bloco}.{campo} precisa ser true ou false, sem aspas")
     if fonte(cfg) not in FONTES:
         erros.append(f"jira.fonte desconhecida: {fonte(cfg)!r} (use {' ou '.join(FONTES)})")
+    try:
+        frescor_max_horas(cfg)
+    except ValueError as e:
+        erros.append(str(e))
     if disparo_ligado(cfg):
         if fonte(cfg) != "tabela":
             erros.append("disparo.ligado só vale com jira.fonte = tabela; com a API, quem dispara é a automação do Jira")
-        try:
-            disparo_max(cfg)
-        except ValueError as e:
-            erros.append(str(e))
+        for le in (disparo_max, disparo_tentativas):
+            try:
+                le(cfg)
+            except ValueError as e:
+                erros.append(str(e))
     return erros
 
 
@@ -79,9 +84,24 @@ def disparo_ligado(cfg):
 
 
 def disparo_max(cfg):
-    n = (cfg.get("disparo") or {}).get("max_por_ronda", 5)
+    return _inteiro(cfg, "disparo", "max_por_ronda", 5)
+
+
+def disparo_tentativas(cfg):
+    """Quantos runs que caíram uma issue pode ter antes de sair da fila."""
+    return _inteiro(cfg, "disparo", "max_tentativas", 3)
+
+
+def frescor_max_horas(cfg):
+    """Quanto tempo o projeto pode ficar sem nenhuma novidade nas issues antes de a fábrica
+    suspeitar da extração. Precisa cobrir o fim de semana."""
+    return _inteiro(cfg, "jira", "frescor_max_horas", 72)
+
+
+def _inteiro(cfg, bloco, campo, padrao):
+    n = (cfg.get(bloco) or {}).get(campo, padrao)
     if isinstance(n, bool) or not isinstance(n, int) or n < 1:
-        raise ValueError("disparo.max_por_ronda precisa ser um inteiro a partir de 1")
+        raise ValueError(f"{bloco}.{campo} precisa ser um inteiro a partir de 1")
     return n
 
 
@@ -112,3 +132,11 @@ def job_a(cfg):
     if not SHA_RE.match(commit):
         raise ValueError("variaveis.json: job_a.commit precisa ser o SHA completo (40 caracteres) que o Job A fixa")
     return job_id, commit
+
+
+def job_a_run_as(cfg):
+    """O application ID com que o Job A tem de rodar (o <sp_agente>)."""
+    run_as = str((cfg.get("job_a") or {}).get("run_as") or "").strip()
+    if not run_as:
+        raise ValueError("variaveis.json: job_a.run_as vazio (o application ID do <sp_agente>)")
+    return run_as

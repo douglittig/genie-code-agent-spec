@@ -1,4 +1,6 @@
 # Degrau 0: tempo de cada etapa do time-piloto (Jira e Git) em <catalogo_dev>.fabrica.linha_base.
+# Quem liga o schedule no target `fabrica` é `linha_base_pause_status`: começa em PAUSED porque o
+# bloco `git` de ambiente/variaveis.json pode estar vazio, e aí o job falharia toda semana.
 resources:
   jobs:
     fabrica_linha_base:
@@ -6,6 +8,9 @@ resources:
       description: Linha de base da fábrica (degrau 0). Sem agente.
       max_concurrent_runs: 1
       timeout_seconds: 3600
+      email_notifications:
+        on_failure:
+          - ${var.aviso_email}
       tags:
         fabrica: linha-base
       schedule:
@@ -20,13 +25,9 @@ resources:
             spark_version: ${var.spark_version}
             node_type_id: ${var.node_type_id}
             policy_id: ${var.policy_id}
-            num_workers: 0
+            kind: CLASSIC_PREVIEW
+            is_single_node: true
             data_security_mode: USER_ISOLATION
-            spark_conf:
-              spark.databricks.cluster.profile: singleNode
-              spark.master: local[*]
-            custom_tags:
-              ResourceClass: SingleNode
       tasks:
         - task_key: linha_base
           job_cluster_key: classico

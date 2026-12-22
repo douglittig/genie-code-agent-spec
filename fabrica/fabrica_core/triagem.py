@@ -14,7 +14,7 @@ import re
 
 from . import contrato, risco, sanitiza
 
-VERSAO = "0.2.0"
+VERSAO = "0.2.1"
 DEVE_RE = re.compile(r"\bDEVE\b|\bSHALL\b")
 LIMITE_RESPOSTA = 4000
 
@@ -33,21 +33,26 @@ def confere(resposta, issue_id, classes):
     if obj is None:
         resultado["erros"] = erros
         return resultado
-    erros = contrato.valida(obj, contrato.carrega("triagem"))
     if len(resposta) > LIMITE_RESPOSTA:
         resultado["avisos"].append(f"resposta com {len(resposta)} caracteres; o prompt pede no máximo {LIMITE_RESPOSTA}")
+    erros = contrato.valida(obj, contrato.carrega("triagem"))
+    if erros:
+        # O resto supõe os tipos do schema. Sem a triagem no resultado: um campo de outro tipo
+        # derrubaria a gravação de todos os runs da ronda.
+        resultado["erros"] = erros
+        return resultado
     if obj.get("issue_id") != issue_id:
         erros.append(f"issue_id da resposta ({obj.get('issue_id')}) diferente do parâmetro do job ({issue_id})")
     crits = obj.get("criterios") or []
-    ids = [c.get("id") for c in crits if isinstance(c, dict)]
+    ids = [c["id"] for c in crits]
     if len(ids) != len(set(ids)):
         erros.append("critérios com ID repetido")
     if obj.get("tamanho") == "S" and obj.get("sinal") == "sinal":
         if not crits:
             erros.append("tamanho S com sinal precisa de 1 a 3 critérios (a mini-spec do Pequeno)")
         for c in crits:
-            if isinstance(c, dict) and not DEVE_RE.search(c.get("texto", "")):
-                erros.append(f"critério {c.get('id')} sem DEVE: use 'QUANDO …, o sistema DEVE …'")
+            if not DEVE_RE.search(c["texto"]):
+                erros.append(f"critério {c['id']} sem DEVE: use 'QUANDO …, o sistema DEVE …'")
     criticos = risco.ativos_criticos(obj.get("ativos") or [], classes or {})
     if criticos:
         resultado["avisos"].append(f"ativo crítico (D13): {', '.join(criticos)}; a feature vai para o SDD interativo")

@@ -4,6 +4,7 @@
   "max_concurrent_runs": 3,
   "queue": {"enabled": true},
   "timeout_seconds": 3600,
+  "email_notifications": {"on_failure": ["<e-mail que recebe os avisos da fábrica>"]},
   "tags": {"fabrica": "job-a"},
   "run_as": {"service_principal_name": "<application_id_sp_agente>"},
   "git_source": {
@@ -22,10 +23,9 @@
       "new_cluster": {
         "spark_version": "<spark_version, ex.: 16.4.x-scala2.12>",
         "node_type_id": "<node_type_id pequeno da sua nuvem>",
-        "num_workers": 0,
-        "data_security_mode": "USER_ISOLATION",
-        "spark_conf": {"spark.databricks.cluster.profile": "singleNode", "spark.master": "local[*]"},
-        "custom_tags": {"ResourceClass": "SingleNode"}
+        "kind": "CLASSIC_PREVIEW",
+        "is_single_node": true,
+        "data_security_mode": "USER_ISOLATION"
       }
     },
     {
@@ -33,10 +33,9 @@
       "new_cluster": {
         "spark_version": "<spark_version, ex.: 16.4.x-scala2.12>",
         "node_type_id": "<node_type_id pequeno da sua nuvem>",
-        "num_workers": 0,
-        "data_security_mode": "USER_ISOLATION",
-        "spark_conf": {"spark.databricks.cluster.profile": "singleNode", "spark.master": "local[*]"},
-        "custom_tags": {"ResourceClass": "SingleNode"}
+        "kind": "CLASSIC_PREVIEW",
+        "is_single_node": true,
+        "data_security_mode": "USER_ISOLATION"
       }
     }
   ],

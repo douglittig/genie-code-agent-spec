@@ -12,10 +12,11 @@ Código da fábrica descrita no [handoff](../docs/fabrica-agentica/handoff-genie
 
 ## Por onde começar
 
-1. Leia o handoff (seções 3, 4 e 7) e o [degrau 0](degraus/0-preparacao.md).
-2. Faça o clone privado (passo 0.2) e preencha `ambiente/` a partir de [`exemplos/ambiente/`](exemplos/ambiente/).
-3. Rode o [kit de experimentos](experimentos/README.md).
-4. Siga para o [degrau 1](degraus/1-triagem.md).
+1. Leia o [roteiro](../docs/fabrica-agentica/roteiro.md): a ordem que descobre cedo se a fábrica funciona no seu workspace, e o que corrigir antes do primeiro job.
+2. Leia o handoff (seções 3, 4 e 7) e o [degrau 0](degraus/0-preparacao.md).
+3. Faça o clone privado (passo 0.2) e preencha `ambiente/` a partir de [`exemplos/ambiente/`](exemplos/ambiente/).
+4. Rode o [kit de experimentos](experimentos/README.md).
+5. Siga para o [degrau 1](degraus/1-triagem.md).
 
 ## O que tem aqui
 
@@ -40,7 +41,8 @@ fabrica/
 
 - **Job A**, com Run as `<sp_agente>`: lê os notebooks por **Git remoto, fixado num SHA** do clone privado. O agente roda com o mesmo acesso do job e não consegue mudar esse commit (D7). Cada notebook põe `fabrica/` no `sys.path` (`notebooks/_caminho.py`) e importa o `fabrica_core`.
 - **Job B e linha de base**, com Run as `<sp_entrega>`: sobem pelo **bundle**, que leva `fabrica/` e `ambiente/` juntos (`sync.paths`). O target `fabrica` só recebe deploy do CI, a partir da `main` do clone.
-- **Decisão em duas pontas:** o gate do Job A decide e sai com JSON. O Job B confere o job, o commit e os gates esperados, lê essa saída pela Jobs API e **refaz a checagem** antes de gravar.
+- **Decisão em duas pontas:** o gate do Job A decide e sai com JSON. O Job B confere o job, o *Run as*, o commit e de onde veio cada gate, lê essa saída pela Jobs API e **refaz a checagem** antes de gravar.
+- **Quando algo dá errado:** run adulterado para e avisa; tarefa que caiu volta para a fila, com limite; extração parada deixa o Job B vermelho. Os avisos vão para `bundle.aviso_email` (degrau 1, "Quando o Job B fica vermelho").
 
 ## Testes
 
@@ -63,4 +65,5 @@ A CI do framework ([`fabrica.yml`](../.github/workflows/fabrica.yml)) roda os te
 - **O clone nunca faz push para o framework.** Melhoria genérica nasce no framework, por PR, e chega ao clone por merge de uma versão nova.
 - **Mudou o que o Job A roda:** suba a versão (prompt no cabeçalho, núcleo em `fabrica_core/__init__.py`), aponte o Job A para o SHA novo e atualize `job_a.commit` (degrau 1, passo 1.3).
 - **As colunas da view `issues` também são um contrato.** Mudou `fabrica_core/issues_tabela.py`: mude `degraus/sql/0_issues.sql` junto (um teste confere os nomes) e avise quem adota, que tem a view adaptada.
+- **O cluster é um modelo só, em cinco arquivos** (`job_a.json`, os dois jobs de teste e os dois de `resources/`). Mudou um, mude todos: um teste compara.
 - **Schema e gate são um contrato.** Mudou `schemas/triagem.json`: mude `fabrica_core/triagem.py`, o prompt e os testes juntos.
