@@ -17,6 +17,7 @@ fabrica/                 # fábrica agêntica (v3): núcleo, notebooks dos jobs,
 .github/                 # sync semanal das skills Databricks + CI do lint, dos gates e da fábrica
 ruff.toml                # regras do lint de Python (só erro provável, sem estilo nem formatação)
 databricks-skills.lock   # versão e lista das skills do upstream — gerado pelo sync, não editar
+LICENSE                  # MIT, só para a parte própria; o que é de terceiros está em THIRD_PARTY_NOTICES.md
 THIRD_PARTY_NOTICES.md   # créditos e licenças de terceiros (AgentSpec, TLC Spec-Driven, skills Databricks)
 assets/                  # cópias locais de referência — gitignored (links no README, seção Referências)
 .claude/                 # Claude Code CLI local — gitignored, exceto .claude/skills/ (run-genie-code-agent-spec: validador do repo)
@@ -45,7 +46,7 @@ O índice completo das skills, por categoria, está no **[README.md](README.md)*
 
 ### Proveniência: skills upstream vs. skills próprias
 
-> **Origem do workflow SDD:** `sdd-build`, `sdd-ship`, `sdd-iterate`, seus templates e `sdd-code-reviewer` derivam do [AgentSpec](https://github.com/luanmorenommaciel/agentspec), de Luan Moreno (MIT). `sdd-workflow`, `sdd-define`, `sdd-po`, `sdd-design` e a ideia dos gates são adaptados do [TLC Spec-Driven](https://github.com/tech-leads-club/agent-skills), do Tech Leads Club (CC-BY-4.0). Ao editar esses arquivos, manter o crédito em [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), que tem a lista exata; ao reescrever um deles do zero, atualizar a lista lá.
+> **Origem do workflow SDD:** `sdd-build`, `sdd-ship`, `sdd-iterate`, seus templates e `sdd-code-reviewer` derivam do [AgentSpec](https://github.com/luanmorenommaciel/agentspec), de Luan Moreno (MIT); `sdd-dev-workflow`, `sdd-doc` e `sdd-staff-engineer` têm trechos ou estrutura de lá. `sdd-workflow`, `sdd-define`, `sdd-po`, `sdd-design` e a ideia dos gates são adaptados do [TLC Spec-Driven](https://github.com/tech-leads-club/agent-skills), do Tech Leads Club (CC-BY-4.0). Ao editar esses arquivos, manter o crédito em [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), que tem a lista exata; ao reescrever um deles do zero, atualizar a lista lá.
 
 O prefixo indica a origem da skill:
 

@@ -552,9 +552,10 @@ docs/                               # Documentação de referência extraída de
 gates/                              # pacote sdd-gates: gates do SDD (no Databricks, rodado de um 2º Git Folder)
 fabrica/                            # fábrica agêntica (v3): jobs, notebooks, bundle e roteiro por degrau
 .github/workflows/ e scripts/       # CI — sync das skills Databricks (upstream), lint, testes dos gates e da fábrica
+LICENSE                             # MIT, para a parte própria do repositório
 LICENSE-/NOTICE-databricks-agent-skills  # licença das skills upstream
 databricks-skills.lock              # Proveniência do último sync (versão + commit upstream)
-THIRD_PARTY_NOTICES.md              # créditos e licenças de terceiros (AgentSpec, Databricks)
+THIRD_PARTY_NOTICES.md              # créditos e licenças de terceiros (AgentSpec, TLC Spec-Driven, Databricks)
 assets/                             # cópias locais de referência — gitignored
 .claude/                            # Claude Code CLI local — gitignored
 ```
@@ -564,6 +565,21 @@ assets/                             # cópias locais de referência — gitignor
 Nunca commitar direto em `main`. Sempre criar branch → PR → aguardar merge.
 
 ---
+
+## Licença
+
+A parte própria deste repositório está sob a [licença MIT](LICENSE): use, adapte e redistribua, desde que mantenha o aviso de copyright e o texto da licença nas cópias.
+
+A MIT não cobre o material de terceiros, que segue a licença de cada origem:
+
+| Parte | Licença |
+|---|---|
+| `databricks-*`, `spark-python-data-source` e `TEMPLATE/` | [Databricks License](LICENSE-databricks-agent-skills): uso só em conexão com os serviços Databricks |
+| Trechos adaptados do AgentSpec | MIT, de AgentSpec Contributors |
+| Trechos adaptados do TLC Spec-Driven | CC-BY-4.0, de Felipe Rodrigues / Tech Leads Club |
+| Resumos da documentação e do blog da Databricks em `docs/` | Conteúdo original da Databricks |
+
+A lista de arquivos está em [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Quem reutilizar as skills `sdd-*` precisa levar também esses avisos.
 
 ## Créditos
 

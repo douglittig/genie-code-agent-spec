@@ -1,6 +1,8 @@
 # Avisos de terceiros
 
-Este repositório inclui material de terceiros. As licenças abaixo valem para as partes indicadas; o restante do repositório é de autoria própria.
+Este repositório inclui material de terceiros. As licenças abaixo valem para as partes indicadas; o restante é de autoria própria, sob a licença MIT de [`LICENSE`](LICENSE).
+
+Citações, marcas e logotipos de terceiros continuam dos seus donos.
 
 ---
 
@@ -14,6 +16,12 @@ Arquivos derivados do AgentSpec:
 - `sdd-ship/SKILL.md`, `sdd-ship/SHIPPED_TEMPLATE.md`
 - `sdd-iterate/SKILL.md`
 - `sdd-code-reviewer/SKILL.md`
+
+Arquivos com trechos ou estrutura derivados do AgentSpec:
+
+- `sdd-dev-workflow/SKILL.md`, `sdd-dev-workflow/pr-template.md`: trechos do comando `create-pr`
+- `sdd-doc/SKILL.md`, `sdd-staff-engineer/SKILL.md`: estrutura dos agentes
+- `docs/spec-driven-development.md`: descrição das fases e dos artefatos
 
 ```
 MIT License
@@ -60,4 +68,17 @@ Adaptado do TLC Spec-Driven, com mudanças:
 
 As skills `databricks-*` e `spark-python-data-source` são cópia do repositório oficial [`databricks/databricks-agent-skills`](https://github.com/databricks/databricks-agent-skills), sincronizada por workflow e não editada à mão. Licença em [`LICENSE-databricks-agent-skills`](LICENSE-databricks-agent-skills) e atribuições em [`NOTICE-databricks-agent-skills`](NOTICE-databricks-agent-skills).
 
-`databricks-python-dev` vem do antigo [`databricks-solutions/ai-dev-kit`](https://github.com/databricks-solutions/ai-dev-kit) (v0.1.14), sob a mesma Databricks License.
+`databricks-python-dev` e `TEMPLATE/` vêm do antigo [`databricks-solutions/ai-dev-kit`](https://github.com/databricks-solutions/ai-dev-kit) (v0.1.14), sob a mesma Databricks License.
+
+---
+
+## Documentação e blog da Databricks
+
+Estes arquivos resumem e traduzem páginas da documentação e do blog da Databricks, citadas no início de cada um. A licença MIT deste repositório não cobre o conteúdo original:
+
+- `docs/agent-skills.md`
+- `docs/custom-instructions.md`
+- `docs/genie-code-overview.md`
+- `docs/mcp-integration.md`
+- `docs/pipeline-development.md`
+- `docs/tips-and-tricks.md`
