@@ -63,7 +63,7 @@ class Exemplos(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "placeholder"):
             config.carrega(self.dir)
         arq = self.dir / "ambiente" / "variaveis.json"
-        texto = re.sub(r'"<[^">]+>"', '"x"', arq.read_text(encoding="utf-8"))
+        texto = re.sub(r"<[^<>]+>", "x", arq.read_text(encoding="utf-8"))
         arq.write_text(texto, encoding="utf-8")
         cfg = config.carrega(self.dir)
         self.assertEqual(cfg["fases_habilitadas"], ["triagem"])
@@ -73,8 +73,21 @@ class Exemplos(unittest.TestCase):
         linhas = bundle_vars.exports(cfg)
         self.assertIn("export BUNDLE_VAR_sp_entrega=x", linhas)
         with self.assertRaisesRegex(ValueError, "bundle.node_type_id"):
-            bundle_vars.exports({**cfg, "bundle": {"sp_entrega": "x", "sp_deploy": "x"}})
+            bundle_vars.exports({**cfg, "bundle": {"sp_entrega": "x", "sp_deploy": "x", "grupo_operacao": "x"}})
         self.assertEqual(config.raiz_do_repo(self.dir / "fabrica"), self.dir.resolve())
+
+    def test_placeholder_dentro_de_url_de_lista_e_em_outro_json(self):
+        arq = self.dir / "ambiente" / "variaveis.json"
+        limpo = json.loads(re.sub(r"<[^<>]+>", "x", arq.read_text(encoding="utf-8")))
+        for caminho, muda in (("jira.host", lambda c: c["jira"].update(host="https://<site>.atlassian.net")),
+                              ("jira.autores_permitidos.0", lambda c: c["jira"].update(autores_permitidos=["<conta>"]))):
+            cfg = json.loads(json.dumps(limpo))
+            muda(cfg)
+            arq.write_text(json.dumps(cfg), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, caminho):
+                config.carrega(self.dir)
+        with self.assertRaisesRegex(ValueError, "critica.ativos.0"):
+            config.carrega(self.dir, "classes.json")
 
     def test_gitignore_protege_ambiente(self):
         # No framework, a CI confere também que `ambiente/` não está versionado (fabrica.yml).
@@ -106,6 +119,27 @@ class Compute(unittest.TestCase):
             tarefas = len(re.findall(r"^\s+- task_key:", texto, re.M))
             em_cluster = len(re.findall(r"^\s+job_cluster_key: classico$", texto, re.M))
             self.assertTrue(tarefas and tarefas == em_cluster, arq.name)
+
+
+class Bundle(unittest.TestCase):
+    """Sem YAML na biblioteca padrão: confere por texto o que já quebrou no deploy."""
+
+    def test_ambiente_entra_apesar_do_gitignore(self):
+        texto = (FABRICA / "databricks.yml").read_text(encoding="utf-8")
+        self.assertRegex(texto, r"(?m)^  include:\n    - \.\./ambiente/\*\*$")
+
+    def test_variaveis_do_modelo_existem_no_bundle(self):
+        texto = (FABRICA / "databricks.yml").read_text(encoding="utf-8")
+        bloco = texto.split("\nvariables:\n", 1)[1].split("\ntargets:\n", 1)[0]
+        declaradas = set(re.findall(r"(?m)^  (\w+):$", bloco))
+        modelo = json.loads((EXEMPLOS / "variaveis.json").read_text(encoding="utf-8"))["bundle"]
+        self.assertEqual(set(modelo), declaradas)
+
+    def test_job_b_nasce_pausado(self):
+        modelo = json.loads((EXEMPLOS / "variaveis.json").read_text(encoding="utf-8"))["bundle"]
+        self.assertEqual(modelo["entrega_pause_status"], "PAUSED")
+        texto = (FABRICA / "databricks.yml").read_text(encoding="utf-8")
+        self.assertIn("pause_status: ${var.entrega_pause_status}", texto)
 
 
 class Sql(unittest.TestCase):

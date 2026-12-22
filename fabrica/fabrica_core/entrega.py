@@ -1,13 +1,14 @@
 """entrega.py — o que o Job B faz com cada run terminado do Job A (degrau 1).
 
-Degrau 1 é só leitura: a fábrica comenta a triagem no Jira como sugestão. Esta função
+Degrau 1 é só leitura: a fábrica comenta a triagem no Jira como sugestão. `processa`
 é pura: recebe o run e a saída do gate e devolve as linhas de `execucoes` e o
-comentário. Quem chama a API é o notebook `fabrica/notebooks/entrega`.
+comentário. Quem chama as APIs é `ronda`, com os clientes que o notebook
+`fabrica/notebooks/entrega` monta.
 """
 
 import json
 
-from . import config, execucoes, jobs, tempo, triagem
+from . import config, execucoes, jira, jobs, tempo, triagem
 
 MARCA = "[fábrica · run {run_id}]"
 
@@ -68,6 +69,33 @@ def processa(run_, saida_gate, cfg, classes, run_url=None, agora=None):
                                   erro=None if gate["ok"] else "; ".join(gate.get("erros", []))[:2000]))
     comentario = MARCA.format(run_id=run_.get("run_id")) + "\n" + triagem.comentario(gate, run_url)
     return {"linhas": linhas, "comentario": comentario, "issue_id": issue_id, "resultado": "ok"}
+
+
+def ronda(api, http_jira, runs, processados, cfg, classes, agora=None):
+    """Uma passada do Job B: (linhas para o MERGE, resumo, falhas).
+
+    Um run com erro (issue apagada, Jira fora do ar) não segura os outros: ele fica em
+    `falhas`, sem linha em `execucoes`, e a próxima ronda tenta de novo."""
+    linhas, resumo, falhas = [], [], []
+    for r in runs:
+        run_id = r["run_id"]
+        if str(run_id) in processados:
+            continue
+        try:
+            run_ = jobs.run(api, run_id)
+            gate = next((t for t in run_.get("tasks", []) if t.get("task_key") == "gate_contrato"), None)
+            saida = jobs.saida(api, gate["run_id"]) if gate and jobs.estado(gate) == "SUCCESS" else {}
+            url = f"{cfg['workspace_url'].rstrip('/')}/jobs/{run_['job_id']}/runs/{run_['run_id']}"
+            res = processa(run_, saida, cfg, classes, run_url=url, agora=agora)
+            if res["comentario"] and not ja_comentado(jira.comentarios(http_jira, res["issue_id"]), run_id):
+                jira.comenta(http_jira, res["issue_id"], res["comentario"])
+        except Exception as e:  # noqa: BLE001 — o notebook falha no fim, com a lista
+            falhas.append({"run_id": run_id, "erro": f"{type(e).__name__}: {e}"[:500]})
+            continue
+        linhas += res["linhas"]
+        resumo.append({"run_id": run_id, "issue_id": res["issue_id"], "resultado": res["resultado"],
+                       "erros": res.get("erros", [])})
+    return linhas, resumo, falhas
 
 
 def ja_comentado(comentarios, run_id):

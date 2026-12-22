@@ -22,12 +22,13 @@ Jira (label "fabrica")
 
 ## 1.2 · Job A pela CLI (Você)
 
-1. Copie [`jobs/job_a.json`](jobs/job_a.json) para uma pasta fora do repo.
-2. Preencha:
+1. Confira que `ambiente/variaveis.json` e `ambiente/classes.json` (passo 0.11) estão preenchidos e na `main`. O `gate_contrato` recusa o modelo com `<placeholder>`, e o Job A só enxerga o que está no SHA que ele fixa.
+2. Copie [`jobs/job_a.json`](jobs/job_a.json) para uma pasta fora do repo.
+3. Preencha:
    - `run_as`: o `<sp_agente>`.
-   - `git_source`: a URL do `<repo_fabrica>`, o provedor e o **SHA completo** do commit da `main` que contém o `ambiente/` do passo 0.2. Use o SHA, não a branch nem a tag (D7).
+   - `git_source`: a URL do `<repo_fabrica>`, o provedor e o **SHA completo** do commit da `main` conferido no item 1. Use o SHA, não a branch nem a tag (D7).
    - `job_clusters`: a máquina e a versão do runtime, as mesmas do bloco `bundle` de `variaveis.json`, nos dois clusters.
-3. Crie o job e anote o ID que a CLI devolve:
+4. Crie o job e anote o ID que a CLI devolve:
    ```bash
    databricks jobs create --json @/caminho/fora/do/repo/job_a.json     # devolve {"job_id": ...}
    ```
@@ -48,10 +49,10 @@ Esse valor só o Job B lê: o run do Job A continua no commit antigo, e está ce
 
 **Ao trocar o commit do Job A** (framework atualizado, prompt novo, correção):
 1. Mescle a mudança.
-2. Atualize o `git_commit` do Job A (UI ou `databricks jobs reset`).
+2. Troque o `git_commit` do Job A **pela UI**. Nunca use `databricks jobs reset`: ele regrava o job inteiro, e a API não conhece a tarefa Genie Code, que sumiria.
 3. Abra outro PR com `job_a.commit` = o SHA novo.
 
-Até esse PR entrar, o Job B **para** os runs do commit novo com "gates do commit X, esperado Y". Esse é o comportamento certo.
+Até esse PR entrar, o Job B **para** os runs do commit novo com "gates do commit X, esperado Y". Esse é o comportamento certo. Run parado fica gravado e não é refeito: faça a troca sem run em andamento, ou dispare a issue de novo depois.
 
 ## 1.4 · Tarefa Genie Code pela UI (Você)
 
@@ -93,11 +94,7 @@ Confira no run:
 - **`triagem`:** a conversa mostra o JSON e nenhuma ação fora do pedido.
 - **`gate_contrato`:** a saída tem `ok`, `segue` e `erros`.
 
-Em seguida, rode o Job B em `dev` com a sua identidade:
-
-```bash
-cd fabrica && eval "$(python3 bundle_vars.py)" && databricks bundle run fabrica_entrega -t dev
-```
+Em seguida, alguém do `grupo_operacao` dispara o `fabrica-entrega` pela UI (**Run now**). Ele está no target `fabrica`, ainda pausado, e já roda como `<sp_entrega>`. Não rode o Job B em `dev`: a sua identidade não lê o `<scope_entrega>` nem escreve em `execucoes`.
 
 Confira o comentário na issue, que começa com `[fábrica · run N]`, e as linhas em `execucoes`:
 
@@ -111,13 +108,17 @@ Rode o Job B de novo. Ele não deve comentar nem gravar nada novo, pela idempot�
 **Teste o que precisa parar:**
 - Uma issue sem a label: para na `entrada`.
 - Um run do Job A com o `git_commit` trocado para outro SHA: o Job B para com "gates do commit…".
-- Um run em que você apaga a tarefa `gate_contrato` de uma cópia do job: o Job B para com "gate esperado".
+- Um run do Job A só com a tarefa `entrada` (**Run now with different settings**, desmarcando as outras): o Job B para, porque o `gate_contrato` não rodou.
+
+Cópia do Job A não serve para esses testes: ela tem outro ID, e o Job B só lista os runs do `job_a.id`.
+
+**Um run com erro não segura os outros.** Se uma issue foi apagada, por exemplo, o Job B grava os demais runs e termina em vermelho com a lista do que faltou. A ronda seguinte tenta de novo, até o run sair da janela de 7 dias.
 
 ## 1.7 · Disparo pelo Jira (Admin do Jira)
 
 Crie uma regra de automação no projeto `<PROJ>`:
 
-1. **Gatilho:** campo `labels` alterado. **Condição:** a label `fabrica` foi adicionada.
+1. **Gatilhos:** issue criada e campo `labels` alterado. **Condição:** a issue tem a label `fabrica`, e, na alteração, foi ela a adicionada. Só o segundo gatilho não pega a issue que já nasce com a label.
 2. **Ação, Send web request:**
    - `POST https://<workspace>/oidc/v1/token`;
    - corpo `grant_type=client_credentials&scope=all-apis`, `Content-Type: application/x-www-form-urlencoded`;
@@ -128,11 +129,13 @@ Crie uma regra de automação no projeto `<PROJ>`:
    - cabeçalho `Authorization: Bearer {{webResponse.body.access_token}}`;
    - corpo `{"job_id": <job_a_id>, "job_parameters": {"issue_id": "{{issue.key}}", "fase": "triagem"}}`.
 
+A chamada sai dos servidores da Atlassian. Se o workspace tem lista de IPs permitidos ou só aceita acesso privado, ela não chega: libere os IPs de saída da Atlassian com o time de rede, ou siga com o disparo à mão do passo 1.6, que basta para o aceite.
+
 O segredo M2M do `<sp_disparo>` fica só na regra. Anote a data de rotação em `ambiente/decisoes.md`. O `<sp_disparo>` só tem `CAN_MANAGE_RUN` no Job A: com esse segredo, dá para disparar o job e mais nada.
 
-## 1.8 · Deploy do Job B no target `fabrica` (CI)
+## 1.8 · Ligar a ronda do Job B (Você, por PR)
 
-Com `job_a` preenchido e mesclado, o CI faz o deploy. O Job B passa a rodar de hora em hora, das 8h às 18h, de segunda a sexta, como `<sp_entrega>`.
+Com o passo 1.6 conferido, mude `bundle.entrega_pause_status` para `UNPAUSED` em `ambiente/variaveis.json`, por PR. O CI faz o deploy. O Job B passa a rodar de hora em hora, das 8h às 18h, de segunda a sexta, como `<sp_entrega>`.
 
 O Job A não avisa quando termina, porque o agente não pode ter permissão em job nenhum. Por isso o Job B faz ronda: sobe um cluster, procura resultado novo, publica e desliga. O comentário demora até 1 hora no horário comercial. O que terminar à noite ou no fim de semana sai na ronda seguinte, porque cada uma olha os últimos 7 dias. Com pressa, use **Run now**. Para mudar o horário, edite o `schedule` em `resources/entrega.job.yml`: cada ronda é um cluster que sobe.
 

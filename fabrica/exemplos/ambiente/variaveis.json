@@ -26,6 +26,9 @@
   "bundle": {
     "sp_entrega": "<application_id_sp_entrega>",
     "sp_deploy": "<application_id_do_sp_do_ci>",
+    "grupo_operacao": "<grupo do workspace de quem opera a fábrica>",
+    "entrega_pause_status": "PAUSED",
+    "policy_id": "",
     "node_type_id": "<tipo de máquina pequeno da sua nuvem>",
     "spark_version": "16.4.x-scala2.12",
     "timezone": "America/Sao_Paulo"

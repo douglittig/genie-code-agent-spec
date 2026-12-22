@@ -3,7 +3,8 @@
 # Compute clássico, de um nó, como toda a fábrica (D10). Cada ronda sobe um cluster, mesmo sem run
 # novo: por isso é de hora em hora, em dia útil. Nada se perde fora desse horário, porque a ronda
 # olha os últimos `janela_dias`; com pressa, rode à mão. A janela tem de cobrir feriado e fim de semana.
-# Nunca fixe pause_status aqui: em `dev` o modo development pausa; em `fabrica` roda.
+# Nunca fixe pause_status aqui: em `dev` o modo development pausa; em `fabrica` quem decide é
+# `entrega_pause_status` (databricks.yml), que começa em PAUSED porque o Job A ainda não existe.
 resources:
   jobs:
     fabrica_entrega:
@@ -21,6 +22,7 @@ resources:
           new_cluster:
             spark_version: ${var.spark_version}
             node_type_id: ${var.node_type_id}
+            policy_id: ${var.policy_id}
             num_workers: 0
             data_security_mode: USER_ISOLATION
             spark_conf:

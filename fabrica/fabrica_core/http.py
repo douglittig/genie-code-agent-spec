@@ -84,13 +84,21 @@ class HttpFalso:
 
 class HttpSdk:
     """Mesmo contrato do `Http`, usando o `WorkspaceClient` do Databricks SDK (já
-    autenticado com a identidade do job). Só para a API do próprio workspace."""
+    autenticado com a identidade do job). Só para a API do próprio workspace. O erro da API
+    sai como `ErroHttp`, com o `error_code` do Databricks no lugar do status."""
 
     def __init__(self, workspace_client):
         self._api = workspace_client.api_client
 
     def pede(self, metodo, caminho, params=None, corpo=None):
-        return self._api.do(metodo, caminho, query=params, body=corpo) or {}
+        try:
+            return self._api.do(metodo, caminho, query=params, body=corpo) or {}
+        except Exception as e:
+            # Pelo nome, para o núcleo não importar o SDK: InvalidParameterValue, NotFound… são
+            # subclasses de DatabricksError. O resto (rede, bug) segue como veio.
+            if "DatabricksError" not in {c.__name__ for c in type(e).__mro__}:
+                raise
+            raise ErroHttp(metodo, "https://workspace" + caminho, getattr(e, "error_code", None), str(e)) from None
 
     def get(self, caminho, params=None):
         return self.pede("GET", caminho, params=params)

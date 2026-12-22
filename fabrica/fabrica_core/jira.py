@@ -9,7 +9,7 @@ import re
 from . import sanitiza
 
 CHAVE_RE = re.compile(r"^[A-Z][A-Z0-9]+-[0-9]+$")
-CAMPOS = "summary,description,labels,status,created,issuetype,resolutiondate"
+CAMPOS = "summary,description,labels,status,created,creator,issuetype,resolutiondate"
 
 
 def chave_valida(chave):
@@ -74,11 +74,21 @@ def transicoes_de_status(issue_):
 
 
 def label_adicionada_por(issue_, label):
-    """accountId de quem pôs a label por último, ou None (precisa do changelog)."""
+    """accountId de quem pôs a label por último, ou None (precisa do changelog).
+
+    Issue criada já com a label não tem item no changelog: aí quem pôs é o `creator`, que o
+    Jira grava e ninguém edita (o `reporter` se edita). Só vale com o changelog inteiro; se a
+    API cortou, a resposta é None, e a entrada recusa."""
     autor = None
-    for h in sorted(issue_.get("changelog", {}).get("histories", []), key=lambda h: h.get("created", "")):
+    log = issue_.get("changelog") or {}
+    historico = log.get("histories", [])
+    for h in sorted(historico, key=lambda h: h.get("created", "")):
         for item in h.get("items", []):
             if item.get("field") == "labels" and label in (item.get("toString") or "").split() \
                     and label not in (item.get("fromString") or "").split():
                 autor = h.get("author", {}).get("accountId")
+    if autor is None and "histories" in log and log.get("total", len(historico)) <= len(historico):
+        f = issue_.get("fields", {})
+        if label in (f.get("labels") or []):
+            autor = (f.get("creator") or {}).get("accountId")
     return autor

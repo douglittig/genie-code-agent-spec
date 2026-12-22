@@ -54,7 +54,7 @@ Os testes não precisam de workspace, e cobrem três frentes:
 - **os notebooks:** se cada `modulo.funcao` do núcleo chamada neles existe;
 - **os modelos de `ambiente/`:** se carregam depois de preenchidos.
 
-A CI do framework ([`fabrica.yml`](../.github/workflows/fabrica.yml)) roda os testes em Python 3.10 e 3.12 e reprova se `ambiente/` estiver versionado.
+A CI do framework ([`fabrica.yml`](../.github/workflows/fabrica.yml)) roda os testes em Python 3.10 e 3.12 e reprova se `ambiente/` estiver versionado. Essa última checagem só vale no framework: no clone, `ambiente/` é versionado de propósito.
 
 ## Regras
 

@@ -12,6 +12,22 @@ Os `<placeholder>` são os de `ambiente/variaveis.json`.
 
 > **Confira no seu ambiente.** Os nomes de menu da UI e alguns comandos da CLI mudam entre versões. Quando um passo não bater, siga a documentação oficial e anote a diferença em `ambiente/decisoes.md`.
 
+## Antes de começar: o que pedir
+
+Estes itens dependem de outra pessoa e costumam demorar. Peça todos no primeiro dia:
+
+| Pedir a | O quê | Passo |
+|---|---|---|
+| Admin do workspace | Genie Code ligado em Agent mode, com a tarefa **Genie Code** disponível em Jobs | E1 |
+| Admin do workspace | 4 service principals, os papéis e os segredos OAuth deles | 0.4 |
+| Admin do workspace | A compute policy, se ele não deixar criar job cluster sem uma | 0.4 |
+| Dono do `<catalogo_dev>` | 3 schemas, 1 Volume, 2 tabelas e os grants | 0.3, 0.5 |
+| Admin do Jira | 2 tokens de conta técnica, um só leitura e um que comenta; a regra de automação fica para o degrau 1 | 0.6, 1.7 |
+| Admin do Git | `<repo_fabrica>` privado e 2 tokens só leitura (`<repo_fabrica>` e `<repo_time>`) | 0.2, 0.6, 0.7 |
+| Rede e account admin | Saída liberada só para Jira, Git e o que o Databricks exige | 0.1 |
+
+Só GitHub e Bitbucket Cloud têm leitura de PR pronta (`fabrica_core/git_api.py`). Com outro provedor, a linha de base e o E12 param com uma mensagem que diz isso; o degrau 1 não depende deles.
+
 ## 0.1 · Decidir onde a fábrica roda (Admin)
 
 A fábrica roda em **job cluster clássico**, por custo (D10). A exceção possível é a tarefa Genie Code: a documentação não diz em que compute ela roda em job, e o E1 mede.
@@ -41,14 +57,15 @@ O framework é público e só tem código genérico. Os valores reais ficam num 
 ```bash
 git clone https://github.com/douglittig/genie-code-agent-spec.git <repo_fabrica>
 cd <repo_fabrica>
-git checkout <tag_ou_sha_do_framework>
+git checkout <sha_do_framework>                       # o commit da main que você testou
 git switch -c main-fabrica
 git remote rename origin framework
 git remote set-url --push framework NAO_FAZER_PUSH   # o clone nunca volta para o framework
 git remote add origin <url_do_repo_privado>
 
 cp -r fabrica/exemplos/ambiente ambiente
-# Preencha ambiente/variaveis.json. Deixe "job_a" vazio por enquanto (degrau 1, passo 1.3).
+# Preencha o que já sabe de ambiente/variaveis.json. Os application IDs saem no passo 0.4, e o
+# "job_a" fica vazio até o degrau 1 (passo 1.3). O passo 0.8 fecha e confere o arquivo.
 git add -f ambiente/            # o .gitignore do framework ignora ambiente/; aqui ele é versionado
 git commit -m "chore(ambiente): valores do ambiente"
 git push -u origin main-fabrica:main
@@ -62,7 +79,7 @@ O Job A lê os gates deste repo, então quem escreve na `main` decide o que o ga
 
 **Para atualizar o framework depois:**
 1. `git fetch framework`.
-2. Faça merge da nova tag numa branch.
+2. Faça merge do SHA novo numa branch.
 3. Abra PR.
 4. Depois do merge, refaça o passo 1.3 (commit novo do Job A).
 
@@ -73,7 +90,16 @@ Rode, num SQL warehouse ou notebook, com os `<placeholder>` trocados:
 1. [`sql/0_objetos.sql`](sql/0_objetos.sql) cria os schemas `<schema_sandbox>`, `<schema_clones>` e `fabrica`, o Volume `patches` e desliga a predictive optimization nos dois primeiros (D8).
 2. [`sql/0_tabelas.sql`](sql/0_tabelas.sql) cria `fabrica.execucoes` e `fabrica.linha_base`. O DDL sai do código, e um teste confere que bate.
 
-Crie também a `<pasta_trabalho>`, a pasta do workspace onde o agente escreve. O `fabrica_core` e o `sdd_gates` só usam a biblioteca padrão, então o `<volume_deps>` do handoff só é preciso quando um gate ganhar dependência.
+Crie também a `<pasta_trabalho>`, a pasta do workspace onde o agente escreve. A permissão sai depois que o `<sp_agente>` existir (0.4):
+
+```bash
+databricks workspace mkdirs <pasta_trabalho>
+databricks workspace get-status <pasta_trabalho> -o json      # anote o object_id
+databricks workspace update-permissions directories <object_id> --json '{"access_control_list": [
+  {"service_principal_name": "<application_id_sp_agente>", "permission_level": "CAN_EDIT"}]}'
+```
+
+O `fabrica_core` e o `sdd_gates` só usam a biblioteca padrão, então o `<volume_deps>` do handoff só é preciso quando um gate ganhar dependência.
 
 ## 0.4 · Service principals (Admin)
 
@@ -87,7 +113,12 @@ databricks service-principals create --display-name fabrica-ci         # bundle.
 
 Anote o `applicationId` de cada um em `ambiente/variaveis.json`, nos lugares indicados, e em `ambiente/decisoes.md`.
 
-- **Run as:** quem cria o Job A e os jobs de teste precisa do papel **Service principal: User** em `<sp_agente>` e `<sp_entrega>`. Na UI, é a página do SP, aba de permissões.
+- **Run as:** o papel **Service principal: User** é exigido de quem põe o SP como *Run as*. Na UI, é a página do SP, aba de permissões. São dois casos:
+  - você, que cria o Job A e os jobs de teste: em `<sp_agente>` e em `<sp_entrega>`;
+  - o `fabrica-ci`, que faz o deploy do Job B e da linha de base: em `<sp_entrega>`.
+- **Segredo do CI:** na página do `fabrica-ci`, gere o segredo OAuth que vai para o CI no passo 0.10.
+- **Quem opera:** crie um grupo com quem vai disparar os jobs à mão e ponha o nome dele em `bundle.grupo_operacao`. O deploy dá a ele permissão de rodar os jobs do target `fabrica`, e nada além disso. Não use `admins`.
+- **Compute policy:** se o workspace só deixa criar job cluster com uma, ponha o ID em `bundle.policy_id` e acrescente `"policy_id": "<id>"` em cada `new_cluster` dos JSON de job deste roteiro. Se ela exigir tags ou fixar máquina, ajuste os `new_cluster` do mesmo jeito.
 - **Genie Code:** só o `<sp_agente>` usa. Os outros SPs não recebem esse acesso.
 - **Sem criar cluster:** o `<sp_agente>` não recebe `allow-cluster-create` nem uso de compute policy. Com qualquer um dos dois, ele subiria um cluster próprio, fora do que a fábrica controla. Confira com `databricks service-principals get <id> -o json` (campo `entitlements`) e nos grupos dele. Quem cria os clusters é a definição do job; se o run do Job A falhar por falta de permissão para criar cluster, anote o erro e resolva com uma compute policy de tamanho fixo, nunca com `allow-cluster-create`.
 - **Sem permissão em job:** o `<sp_agente>` não recebe permissão em job nenhum, nem no Job A.
@@ -98,10 +129,23 @@ Rode [`sql/0_grants.sql`](sql/0_grants.sql). Ele dá só o que a tabela de ident
 
 ## 0.6 · Segredos (Admin)
 
+O token do Jira é de uma **conta técnica**, com acesso só ao projeto `<PROJ>`. O token não restringe projeto por si: quem restringe é a permissão da conta. Há dois tipos, e o tipo decide o `jira.host` de `variaveis.json`:
+
+| Token | `jira.host` | Escopo |
+|---|---|---|
+| Com escopo (recomendado) | `https://api.atlassian.com/ex/jira/<cloudId>` | Leitura: `read:jira-work`. Entrega: também `write:jira-work` |
+| Sem escopo | `https://<site>.atlassian.net` | Tudo o que a conta pode |
+
+Os dois tokens usam o mesmo `jira.host`, então crie os dois do mesmo tipo. O `<cloudId>` está em `https://<site>.atlassian.net/_edge/tenant_info`. Confira cada token antes de guardar. O `curl` pede o token, que assim fica fora do histórico:
+
+```bash
+curl -sS -u '<e-mail da conta técnica>' '<jira.host>/rest/api/3/issue/<PROJ-1>?fields=summary'
+```
+
 Cada scope tem um SP dono, com ACL só para ele. Os nomes das chaves são os de `segredos` em `variaveis.json`.
 
 ```bash
-# Leitura: token Jira só leitura, restrito ao projeto. O agente alcança este token (risco aceito, seção 3).
+# Leitura: token Jira só leitura. O agente alcança este token (risco aceito, seção 3).
 databricks secrets create-scope <scope_leitura>
 databricks secrets put-secret <scope_leitura> jira-leitura          # pede o valor; fica fora do histórico
 databricks secrets put-acl <scope_leitura> <application_id_sp_agente> READ
@@ -127,9 +171,18 @@ O Job A lê os notebooks do `<repo_fabrica>` por Git remoto, com a credencial de
 3. Com esse perfil, registre a credencial: `databricks git-credentials create <provedor> --git-username <usuario> --personal-access-token <token> -p <perfil_sp_agente>`.
 4. Apague o segredo OAuth do SP depois e anote a rotação do token em `ambiente/decisoes.md`.
 
-## 0.8 · Git Folders (Você)
+## 0.8 · Fechar `ambiente/` e criar os Git Folders (Você)
+
+Com os IDs do passo 0.4 e o `jira.host` do 0.6 em mãos, termine `ambiente/variaveis.json` e confira. O comando recusa `<placeholder>` esquecido e variável do bundle vazia. O que ainda não tem valor, como o bloco `git` antes de escolher o `<repo_time>`, fica `""`:
 
 ```bash
+python3 fabrica/bundle_vars.py
+```
+
+Leve para a `main` do `<repo_fabrica>` por PR. **O SHA desse merge é o que os jobs de teste fixam.** Um SHA anterior traz `ambiente/` incompleto, e os notebooks param. Só depois crie os Git Folders:
+
+```bash
+databricks workspace mkdirs /Workspace/<pasta>      # a pasta de cima precisa existir
 databricks repos create <url_do_repo_fabrica> <provedor> --path /Workspace/<pasta>/fabrica      # <git_folder_fabrica>
 databricks repos create <url_do_repo_fabrica> <provedor> --path /Workspace/<pasta>/sdd-gates    # <git_folder_sdd_gates>, D11
 databricks repos update <repo_id> --branch main
@@ -141,6 +194,8 @@ databricks repos update-permissions <repo_id_sdd_gates> --json '{"access_control
   {"service_principal_name": "<application_id_sp_agente>", "permission_level": "CAN_READ"}]}'
 ```
 
+O Git Folder não se atualiza sozinho. Depois de cada merge na `main`, repita o `databricks repos update <repo_id> --branch main` nas duas pastas.
+
 O Job A não usa o Git Folder: ele lê o commit fixado. A pasta serve para o prompt citar o schema (`<git_folder_fabrica>/fabrica/schemas/…`) e para os jobs de teste do `<sp_entrega>`.
 
 ## 0.9 · Experimentos (Você)
@@ -150,16 +205,18 @@ Siga o [kit de experimentos](../experimentos/README.md). No degrau 0, rode E1, E
 ## 0.10 · CI e linha de base (Você, depois CI)
 
 1. **Testes no clone:** `python3 -m unittest discover -s fabrica/tests -t fabrica`.
-2. **Deploy em `dev`,** com a sua identidade e os schedules pausados:
+2. **Deploy em `dev`,** com a sua identidade e os schedules pausados. Serve para conferir o bundle; **não rode os jobs aqui**, porque a sua identidade não lê o `<scope_entrega>` nem escreve nas tabelas:
    ```bash
    cd fabrica
-   eval "$(python3 bundle_vars.py)"
-   databricks bundle validate -t dev
+   vars="$(python3 bundle_vars.py)" && eval "$vars"
+   databricks bundle validate -t dev     # confira Host e User: a CLI pode usar outro perfil seu
    databricks bundle deploy -t dev
-   databricks bundle run fabrica_linha_base -t dev
    ```
-3. **CI do clone:** copie o modelo de [`exemplos/ci/`](../exemplos/ci/) (GitHub Actions ou Bitbucket Pipelines). Guarde nos segredos do repositório o host e o OAuth M2M do `fabrica-ci`. Daí em diante, o target `fabrica` só sobe pelo CI, a partir da `main`.
-4. **Primeiro run no target `fabrica`:** depois do deploy pelo CI, dispare `fabrica-linha-base` pela UI e confira as linhas de `<catalogo_dev>.fabrica.linha_base`.
+   Na pasta do deploy, confira que `files/ambiente/variaveis.json` subiu.
+3. **CI do clone:** copie o modelo de [`exemplos/ci/`](../exemplos/ci/) (GitHub Actions ou Bitbucket Pipelines), com o nome que está no cabeçalho dele. Guarde nos segredos do repositório o host e o OAuth M2M do `fabrica-ci`. Daí em diante, o target `fabrica` só sobe pelo CI, a partir da `main`.
+4. **Primeiro run no target `fabrica`:** depois do deploy pelo CI, alguém do `grupo_operacao` dispara `fabrica-linha-base` pela UI (**Run now**). Confira as linhas de `<catalogo_dev>.fabrica.linha_base`.
+
+O Job B (`fabrica-entrega`) sobe nesse mesmo deploy, **pausado**: o Job A ainda não existe. Ele é ligado no degrau 1, passo 1.8.
 
 A linha de base mede Plan, Build, Review e o ponta a ponta. Para cada etapa que ela não lê, anote em `ambiente/decisoes.md` de onde vem o número e quem o mede:
 
@@ -177,6 +234,18 @@ A linha de base mede Plan, Build, Review e o ponta a ponta. Para cada etapa que 
 - O dono do controle e o tech lead escrevem `ambiente/aprovadores.json` (D14).
 - O tech lead escreve `ambiente/REVIEW.md`.
 - Monte o eval set inicial em `ambiente/evals/`, com pelo menos 10 casos tirados de incidentes, reverts e bugs que passaram no review. Cada caso é confirmado por quem conhece o código. O executor dos evals chega com o degrau 3, e o caso já serve como gabarito para a triagem.
+
+## Se der erro
+
+| Sintoma | Causa provável | O que fazer |
+|---|---|---|
+| `placeholder não preenchido em …` | Valor do modelo esquecido em `ambiente/`, ou o SHA do job é anterior ao preenchimento | Preencha, mescle e fixe o SHA novo |
+| `não achei a raiz do clone` ou `ambiente/` não encontrado | `ambiente/` fora do commit (faltou `git add -f`) ou do deploy | `git ls-files ambiente` no clone; no bundle, confira `sync.include` |
+| O cluster é recusado por causa do modo de acesso | O workspace ou a policy não aceita um nó só com `USER_ISOLATION` | Troque por `"data_security_mode": "SINGLE_USER"` e `"single_user_name": "<application ID do Run as>"` e anote |
+| Falta de permissão para criar cluster | A identidade não pode criar cluster sem policy | Compute policy (passo 0.4). Nunca `allow-cluster-create` para o `<sp_agente>` |
+| `CERTIFICATE_VERIFY_FAILED` | Proxy da rede que inspeciona TLS | Instale o certificado da rede no cluster por init script |
+| Tempo esgotado ao chamar Jira ou Git | Firewall, ou saída só por proxy | Libere o host. Com proxy, defina `HTTPS_PROXY` e `NO_PROXY` (com o host do workspace) em `spark_env_vars` do cluster |
+| Jira responde 401 ou 404 com token certo | `jira.host` do outro tipo de token, ou conta sem acesso ao projeto | Refaça o `curl` do passo 0.6 |
 
 ## Aceite
 

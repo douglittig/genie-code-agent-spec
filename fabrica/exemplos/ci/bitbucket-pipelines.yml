@@ -24,6 +24,7 @@ pipelines:
           script:
             - curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
             - cd fabrica
-            - eval "$(python3 bundle_vars.py)"
+            - vars="$(python3 bundle_vars.py)"   # separado do eval, que engoliria o erro
+            - eval "$vars"
             - databricks bundle validate -t fabrica
             - databricks bundle deploy -t fabrica

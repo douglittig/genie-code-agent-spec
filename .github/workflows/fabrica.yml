@@ -35,6 +35,8 @@ jobs:
         working-directory: fabrica
         run: python -m unittest discover -s tests -t . -v
       - name: ambiente/ não está versionado no framework (D15)
+        # Só aqui: no clone privado de quem adota, ambiente/ é versionado de propósito.
+        if: github.repository == 'douglittig/genie-code-agent-spec'
         run: |
           if [ -n "$(git ls-files ambiente)" ]; then
             echo "::error::ambiente/ está versionado: valor real de ambiente só no clone privado de quem adota"

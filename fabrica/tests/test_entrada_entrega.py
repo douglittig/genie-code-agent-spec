@@ -3,6 +3,7 @@ import unittest
 
 from tests import base  # noqa: F401
 from fabrica_core import entrada, entrega
+from fabrica_core.http import HttpFalso
 
 COMMIT = "c" * 40
 CFG = {"catalogo_dev": "dev", "schema_fabrica": "fabrica", "job_a": {"id": "11", "commit": COMMIT},
@@ -28,6 +29,10 @@ class Entrada(unittest.TestCase):
         outro_autor = json.loads(json.dumps(ISSUE))
         outro_autor["changelog"]["histories"][0]["author"]["accountId"] = "u9"
         self.assertIn("autor permitido", " ".join(entrada.confere("DADOS-12", "triagem", outro_autor, CFG)))
+
+    def test_lista_de_autores_vazia_recusa(self):
+        cfg = {**CFG, "jira": {**CFG["jira"], "autores_permitidos": []}}
+        self.assertIn("autores_permitidos está vazio", " ".join(entrada.confere("DADOS-12", "triagem", ISSUE, cfg)))
 
     def test_texto_ignora_comentario_de_quem_nao_pode(self):
         comentarios = [{"conta": "u1", "autor": "Ana", "texto": "a chave é pedido_id"},
@@ -97,6 +102,44 @@ class Entrega(unittest.TestCase):
     def test_idempotencia_do_comentario(self):
         self.assertTrue(entrega.ja_comentado([{"texto": "x [fábrica · run 99] y"}], 99))
         self.assertFalse(entrega.ja_comentado([{"texto": "[fábrica · run 98]"}], 99))
+
+
+class Ronda(unittest.TestCase):
+    CFG = {**CFG, "workspace_url": "https://w"}
+
+    def _roda(self, processados=(), comentarios=()):
+        def run_id(p, c):
+            r = run_()
+            r["run_id"] = p["run_id"]
+            issue = "DADOS-13" if p["run_id"] == 1 else "DADOS-12"
+            r["job_parameters"][0]["value"] = issue
+            r["tasks"][2]["run_id"] = p["run_id"] * 10
+            return r
+
+        def gate(p, c):
+            issue = "DADOS-13" if p["run_id"] == 10 else "DADOS-12"
+            return saida({"ok": True, "segue": True, "triagem": {**TRIAGEM, "issue_id": issue}})
+        api = HttpFalso({("GET", "/api/2.2/jobs/runs/get"): run_id, ("GET", "/api/2.2/jobs/runs/get-output"): gate})
+        # Sem resposta gravada para a DADOS-13: o Jira devolve 404, como numa issue apagada.
+        http_jira = HttpFalso({("GET", "/rest/api/3/issue/DADOS-12/comment"): {"comments": list(comentarios), "total": len(comentarios)},
+                               ("POST", "/rest/api/3/issue/DADOS-12/comment"): {"id": "1"}})
+        res = entrega.ronda(api, http_jira, [{"run_id": 1}, {"run_id": 2}], set(processados), self.CFG, {})
+        return res, [c for c in http_jira.chamadas if c[0] == "POST"]
+
+    def test_um_run_com_erro_nao_segura_os_outros(self):
+        (linhas, resumo, falhas), posts = self._roda()
+        self.assertEqual([f["run_id"] for f in falhas], [1])
+        self.assertIn("404", falhas[0]["erro"])
+        self.assertEqual([r["run_id"] for r in resumo], [2])
+        self.assertEqual({l["job_run_id"] for l in linhas}, {"2"})  # o que falhou fica para a próxima ronda
+        self.assertEqual(len(posts), 1)
+
+    def test_nao_repete_run_gravado_nem_comentario(self):
+        (linhas, _, falhas), posts = self._roda(processados={"1", "2"})
+        self.assertEqual((linhas, falhas, posts), ([], [], []))
+        doc = {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "[fábrica · run 2]"}]}]}
+        (linhas, _, _), posts = self._roda(processados={"1"}, comentarios=[{"body": doc}])
+        self.assertEqual((len(linhas), posts), (4, []))
 
 
 if __name__ == "__main__":

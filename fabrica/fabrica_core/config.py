@@ -11,6 +11,7 @@ from pathlib import Path
 FASES = ("triagem", "spec", "adr", "plano", "design", "build")
 OBRIGATORIOS = ("catalogo_dev", "schema_fabrica", "jira", "segredos", "git", "fases_habilitadas")
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+PLACEHOLDER_RE = re.compile(r"<[^<>]+>")
 
 
 def raiz_do_repo(de=None):
@@ -24,6 +25,9 @@ def raiz_do_repo(de=None):
 
 
 def carrega(raiz=None, arquivo="variaveis.json"):
+    """JSON de `ambiente/`. Recusa `<placeholder>` esquecido em qualquer ponto do valor, também
+    dentro de URL e de lista: um ativo crítico escrito como `<catalogo_prod>.x` nunca casaria,
+    e a mudança passaria como rotina sem aviso."""
     caminho = (Path(raiz) if raiz else raiz_do_repo()) / "ambiente" / arquivo
     cfg = json.loads(caminho.read_text(encoding="utf-8"))
     if arquivo == "variaveis.json":
@@ -33,15 +37,15 @@ def carrega(raiz=None, arquivo="variaveis.json"):
         ruins = [f for f in cfg["fases_habilitadas"] if f not in FASES]
         if ruins:
             raise ValueError(f"{caminho}: fases desconhecidas em fases_habilitadas: {ruins}")
-        sobrou = [k for k, v in _folhas(cfg) if isinstance(v, str) and v.startswith("<") and v.endswith(">")]
-        if sobrou:
-            raise ValueError(f"{caminho}: placeholder não preenchido em {', '.join(sobrou)}")
+    sobrou = [k for k, v in _folhas(cfg) if isinstance(v, str) and PLACEHOLDER_RE.search(v)]
+    if sobrou:
+        raise ValueError(f"{caminho}: placeholder não preenchido em {', '.join(sobrou)}")
     return cfg
 
 
 def _folhas(d, prefixo=""):
-    for k, v in d.items():
-        if isinstance(v, dict):
+    for k, v in (d.items() if isinstance(d, dict) else enumerate(d)):
+        if isinstance(v, (dict, list)):
             yield from _folhas(v, f"{prefixo}{k}.")
         else:
             yield f"{prefixo}{k}", v

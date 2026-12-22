@@ -19,6 +19,7 @@ resources:
           new_cluster:
             spark_version: ${var.spark_version}
             node_type_id: ${var.node_type_id}
+            policy_id: ${var.policy_id}
             num_workers: 0
             data_security_mode: USER_ISOLATION
             spark_conf:
