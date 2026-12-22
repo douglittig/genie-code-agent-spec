@@ -1,0 +1,30 @@
+name: lint
+
+# Roda em todo PR, sem filtro de pasta: o lint (Python, shell e workflows) e o validador das
+# skills (frontmatter, OWN_SKILLS, índice do README, lock). O PR aberto pelo sync não dispara
+# este workflow, porque o GitHub não dispara workflow com o GITHUB_TOKEN: rodar local.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instala o uv
+        run: python -m pip install uv==0.14.0
+      - name: Lint
+        run: .github/scripts/lint.sh
+      - name: Validador das skills
+        if: ${{ !cancelled() }}
+        run: python .claude/skills/run-genie-code-agent-spec/driver.py validate

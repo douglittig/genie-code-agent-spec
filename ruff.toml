@@ -1,0 +1,23 @@
+# Lint do código deste repo: só regras que apontam erro provável, nada de estilo nem formatação.
+# Rodar com .github/scripts/lint.sh, que fixa a versão do ruff.
+
+target-version = "py310"   # mínimo do sdd_gates e do fabrica_core
+
+# Skills do upstream (o sync sobrescreve) e cópias locais de referência
+extend-exclude = ["databricks-*", "spark-python-data-source", "TEMPLATE", "assets"]
+
+# Nomes que existem num notebook sem import: os dois primeiros vêm do Databricks; RAIZ e
+# FABRICA vêm do `%run ./_caminho`
+builtins = ["dbutils", "spark", "RAIZ", "FABRICA"]
+
+[lint]
+select = [
+    "E9",  # arquivo que não compila
+    "F",   # pyflakes: nome indefinido, import ou variável sem uso, f-string errada
+    "B",   # bugbear: defeitos comuns (default mutável, lambda que captura a variável do laço)
+]
+
+[lint.per-file-ignores]
+# Expressão solta no fim da célula é como o notebook mostra o resultado
+"tools/*.py" = ["B018"]
+"fabrica/**/notebooks/*.py" = ["B018"]

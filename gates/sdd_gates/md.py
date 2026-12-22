@@ -231,7 +231,7 @@ def colunas(cab, nomes, onde, rel):
     """Índices das colunas que o gate lê. Se faltar alguma, é erro: tabela com cabeçalho
     trocado não pode passar sem ser conferida. Devolve None nesse caso."""
     idx = [coluna(cab, n) for n in nomes]
-    faltam = [n for n, i in zip(nomes, idx) if i is None]
+    faltam = [n for n, i in zip(nomes, idx, strict=True) if i is None]
     if faltam:
         rotulo = "a coluna" if len(faltam) == 1 else "as colunas"
         rel.erro(f"{onde}: tabela sem {rotulo} {', '.join(repr(n) for n in faltam)}; "
