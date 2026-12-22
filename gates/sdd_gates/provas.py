@@ -1,9 +1,13 @@
-"""provas.py — gate que RODA as provas de aceite (seção ## Provas).
+"""provas.py — gate que RODA o Build e as provas de aceite (seção ## Provas).
 
 Os gates define e tasks conferem que cada critério tem uma prova escrita. Este roda a
 prova: cada `Run <nome>` uma vez, procurando na saída a linha esperada de cada prova que
 usa o grupo, e cada prova solta, pelo código de saída. Passeio no dado não roda por
 código: vira aviso, e o resultado fica registrado no state pela pessoa ou pelo agente.
+
+Antes das provas, roda os comandos da linha **Build** (build, lint e validação do repo),
+sempre todos: com --task, com --criterio e até na task que não cobre critério. O --executar
+já exigiu esse Build verde antes da primeira mudança, então vermelho aqui é coisa do Build.
 
 Onde estão as provas: no DEFINE, no tamanho Médio; no TASKS, no Grande e no Complexo.
 No fim de cada task do Build, rode com --task T<n> (as provas dos critérios da task); no
@@ -13,6 +17,7 @@ Erros (exit 1):
   - a seção ## Provas tem erro de formato (o mesmo que os gates define e tasks reprovam)
   - DEFINE Grande ou Complexo (as provas ficam no TASKS), ou DEFINE sem tamanho
   - --task que não existe no plano, ou --criterio que não existe no DEFINE
+  - um comando da linha **Build** que saiu com código diferente de 0
   - a linha esperada de uma prova `run` não apareceu na saída do Run
   - prova solta que saiu com código diferente de 0
 Avisos (exit 1 só com --estrito):
@@ -28,7 +33,7 @@ Uso:
 Os comandos rodam na raiz do projeto (--repo; padrão: a pasta atual), como o projeto os
 roda. --json imprime só um objeto JSON com o resultado, para quem lê o gate por código.
 
-Códigos de saída: 0 ok, 1 alguma prova não passou, 2 erro de uso.
+Códigos de saída: 0 ok, 1 o build ou alguma prova não passou, 2 erro de uso.
 """
 
 import argparse
@@ -83,7 +88,7 @@ def valida(caminho, def_caminho=None, task=None, criterio=None, repo=None):
     rel = md.Relatorio(f"sdd_gates provas {caminho.name}")
     resultado = {"gate": "provas", "versao": __version__, "artefato": caminho.name,
                  "artefato_sha256": md.hash_artefato(caminho.read_text(encoding="utf-8")),
-                 "commit": None, "arvore_suja": None, "provas": []}
+                 "commit": None, "arvore_suja": None, "build": [], "provas": []}
     linhas, criterios, mapa = le_artefato(caminho, def_caminho, rel)
     sec = md.secao(linhas, "Provas", nivel=2)
     if sec is None:
@@ -105,7 +110,7 @@ def valida(caminho, def_caminho=None, task=None, criterio=None, repo=None):
         else:
             alvo = set(mapa[task])
             if not alvo:
-                rel.nota(f"{task} não cobre critério: nenhuma prova a rodar (o nível de gate da task a fecha)")
+                rel.nota(f"{task} não cobre critério: nenhuma prova a rodar (o Build e o nível de gate da task a fecham)")
     if criterio:
         if criterio not in criterios:
             rel.erro(f"critério {criterio} não existe no DEFINE")
@@ -126,6 +131,20 @@ def valida(caminho, def_caminho=None, task=None, criterio=None, repo=None):
         rel.aviso(f"árvore com mudança não commitada: as provas valem para o disco, não para o commit {commit[:12]}")
     else:
         rel.nota(f"commit {commit[:12]}, árvore limpa")
+
+    # O Build inteiro, sempre: a task pode quebrar o lint ou o bundle sem quebrar prova nenhuma
+    if not info["build"]:
+        rel.nota("build: nenhum comando (Build: nenhum — motivo)")
+    for cmd in info["build"]:
+        codigo, saida = execucao.roda(cmd, pasta)
+        item = {"comando": cmd, "ok": codigo == 0, "detalhe": ""}
+        if item["ok"]:
+            rel.nota(f"build: `{cmd}` passou")
+        else:
+            item["detalhe"] = f"saiu com {codigo}; última linha: {_ultima_linha(saida)}"
+            rel.erro(f"build vermelho: `{cmd}` {item['detalhe']}. Corrija o código, não o comando: mudar a linha "
+                     "**Build** é mudar o que foi aprovado")
+        resultado["build"].append(item)
 
     # Cada Run uma vez, só os que as provas escolhidas usam
     saidas = {}
@@ -162,11 +181,11 @@ def valida(caminho, def_caminho=None, task=None, criterio=None, repo=None):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="python3 -m sdd_gates provas", description="Roda as provas de aceite.")
+    p = argparse.ArgumentParser(prog="python3 -m sdd_gates provas", description="Roda a linha Build e as provas de aceite.")
     p.add_argument("arquivo", help="TASKS_<FEATURE>.md (Grande, Complexo) ou DEFINE_<FEATURE>.md (Médio)")
     p.add_argument("--define", help="caminho do DEFINE (só com TASKS; padrão: procura pelo nome da feature)")
-    p.add_argument("--task", help="só as provas dos critérios desta task (fim de cada task do Build)")
-    p.add_argument("--criterio", help="só as provas deste critério (ex.: R1.2)")
+    p.add_argument("--task", help="o Build e só as provas dos critérios desta task (fim de cada task do Build)")
+    p.add_argument("--criterio", help="o Build e só as provas deste critério (ex.: R1.2)")
     p.add_argument("--repo", help="raiz do projeto, onde os comandos rodam (padrão: a pasta atual)")
     p.add_argument("--json", action="store_true", help="imprime só o resultado em JSON")
     p.add_argument("--estrito", action="store_true", help="avisos também reprovam")

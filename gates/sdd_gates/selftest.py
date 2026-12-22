@@ -275,6 +275,9 @@ Prova: run unit | t::r2_2 PASSED
 Prova: `python3 -c "print('terminou 06:02')"`
 """
 P4_VERMELHA = ('Prova: `python3 -c "raise SystemExit(0)"`', 'Prova: `python3 -c "raise SystemExit(1)"`')
+BUILD_VERDE = "**Build**: `python3 -c \"print('build ok')\"`"
+# Dois comandos, o segundo (o lint) vermelho: o gate precisa rodar a linha inteira
+BUILD_VERMELHO = BUILD_VERDE + "; `python3 -c \"raise SystemExit('lint: 1 erro')\"`"
 TEM_GIT = shutil.which("git") is not None
 
 
@@ -347,6 +350,14 @@ MUTANTES_PROVAS = [
     ("task que não existe", "tasks", lambda t: t, ["--task", "T9"], {}, "task T9 não existe no plano"),
     ("--task T4 com a prova dela vermelha", "tasks",
      lambda t: troca(t, *P4_VERMELHA), ["--task", "T4"], {}, "P4 (R2.1) não passou"),
+    ("build vermelho, sem filtro", "medio",
+     lambda t: troca(t, BUILD_VERDE, BUILD_VERMELHO), [], {}, "última linha: lint: 1 erro"),
+    ("build vermelho com --criterio e a prova verde", "medio",
+     lambda t: troca(t, BUILD_VERDE, BUILD_VERMELHO), ["--criterio", "R1.1"], {}, "build vermelho"),
+    ("build vermelho com --task e a prova verde", "tasks",
+     lambda t: troca(t, BUILD_VERDE, BUILD_VERMELHO), ["--task", "T2"], {}, "build vermelho"),
+    ("build vermelho numa task que não cobre critério", "tasks",
+     lambda t: troca(t, BUILD_VERDE, BUILD_VERMELHO), ["--task", "T1"], {}, "build vermelho"),
 ] + ([("árvore com mudança não commitada (estrito)", "medio", lambda t: t, ["--estrito"], {"sujo": True},
        "mudança não commitada")] if TEM_GIT else [])
 
@@ -695,14 +706,20 @@ def main(argv=None):
          roda_provas(arq_medio(troca(medio_exec, *P4_VERMELHA)), "DEFINE_PEDIDOS_DIARIOS.md", ["--criterio", "R1.1"])),
         ("o gate provas no TASKS, só na T2, com a P4 vermelha",
          roda_provas(arq_tasks(troca(tasks_exec, *P4_VERMELHA)), "TASKS_PEDIDOS_DIARIOS.md", ["--task", "T2"])),
+        ("o gate provas numa task que não cobre critério, com o build verde",
+         roda_provas(arq_tasks(tasks_exec), "TASKS_PEDIDOS_DIARIOS.md", ["--task", "T1", "--estrito"])),
+        ("o gate provas com Build: nenhum — motivo",
+         roda_provas(arq_medio(troca(medio_exec, BUILD_VERDE, "**Build**: nenhum — repo novo")),
+                     "DEFINE_PEDIDOS_DIARIOS.md", ["--estrito"])),
     ]
     codigo, saida = roda_provas(arq_medio(medio_exec), "DEFINE_PEDIDOS_DIARIOS.md", ["--json"])
     try:
         j = json.loads(saida)
-        bom_json = j["ok"] and len(j["provas"]) == 6 and all(x["ok"] for x in j["provas"]) and j["artefato_sha256"]
+        bom_json = j["ok"] and len(j["provas"]) == 6 and all(x["ok"] for x in j["provas"]) and j["artefato_sha256"] \
+            and [b["ok"] for b in j["build"]] == [True]
     except (ValueError, KeyError, TypeError):
         bom_json = False
-    positivos.append(("o gate provas com --json (6 provas, todas ok)", (0 if bom_json and codigo == 0 else 1, saida)))
+    positivos.append(("o gate provas com --json (o build e 6 provas, todos ok)", (0 if bom_json and codigo == 0 else 1, saida)))
     for nome, (codigo, saida) in positivos:
         if codigo != 0:
             print(f"  FALHA  {nome} deveria passar limpo:\n" + saida)

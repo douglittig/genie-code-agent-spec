@@ -166,7 +166,8 @@ No Médio não há plano de tarefas: as provas ficam no DEFINE e são aprovadas 
 guia `PROVAS.md` da skill `sdd-workflow` (`sdd-workflow/PROVAS.md`, na pasta das skills) e
 preencha a seção Provas: **uma prova por critério**, com a linha `**Build**:` (os comandos de
 build, lint e validação que o repo já tem, ou `nenhum — motivo`) e os grupos `**Run <nome>**:`.
-O Build roda essa linha com `--executar` antes de mudar qualquer coisa.
+O Build roda essa linha com `--executar` antes de mudar qualquer coisa, e de novo no gate
+`provas`, no fim de cada passo: use comandos rápidos, que só leem.
 
 No Grande e no Complexo, apague a seção Provas do template: as provas vão no TASKS, pelo
 `@sdd-po`.
