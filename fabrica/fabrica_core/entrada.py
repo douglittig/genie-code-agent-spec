@@ -4,7 +4,7 @@ Roda com a identidade do agente, mas o código é fixado num commit (D7): o agen
 muda. Recusar aqui é barato; o que chega ao agente vira prompt.
 """
 
-from . import config, jira, sanitiza
+from . import config, jira, prompts, sanitiza
 
 # Começo da exceção com que a tarefa termina ao recusar. O Job B a procura no erro do run para
 # separar recusa (a issue não pode seguir) de queda (o cluster não subiu, a view sumiu).
@@ -43,7 +43,16 @@ def confere(issue_id, fase, issue, cfg):
 
 
 def texto(issue, comentarios, cfg):
-    """Texto sanitizado para o task value `issue_texto`. Comentário só de autor permitido."""
+    """Texto sanitizado da issue. Comentário só de autor permitido."""
     permitidos = set(cfg["jira"].get("autores_permitidos") or [])
     validos = [c for c in comentarios if c["conta"] in permitidos and not c["texto"].startswith("[fábrica")]
     return sanitiza.texto_da_issue(issue, validos)
+
+
+def prompt(issue_id, fase, texto_):
+    """(prompt inteiro da fase, para o task value `prompt`; motivos para recusar)."""
+    p = prompts.monta(fase, issue_id=issue_id, issue_texto=texto_)
+    n = prompts.bytes_no_task_value(p)
+    if n > prompts.LIMITE_BYTES:
+        return p, [f"o prompt ocupa {n} bytes, e um task value aceita {prompts.LIMITE_BYTES}: encurte a issue"]
+    return p, []

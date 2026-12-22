@@ -1,7 +1,8 @@
 # Databricks notebook source
 # Degrau 0 · job "fabrica-linha-base" · Run as <sp_entrega> · compute clássico · deploy pelo bundle.
-# Lê as issues (view fabrica.issues ou API do Jira, conforme `jira.fonte`) e os PRs do Git dos
-# últimos `janela_dias` do time-piloto e grava o tempo de cada etapa em <catalogo_dev>.fabrica.linha_base.
+# Lê os PRs do time-piloto mesclados nos últimos `janela_dias` e as issues que eles citam, criadas
+# quando for (view fabrica.issues ou API do Jira, conforme `jira.fonte`), e grava o tempo de cada
+# etapa em <catalogo_dev>.fabrica.linha_base.
 # Mede plan, build, review e ponta a ponta; CI, release e manutenção dependem do sistema de cada
 # ambiente (fabrica/degraus/0-preparacao.md, passo 0.10).
 
@@ -27,19 +28,19 @@ repo = git_api.provedor(g["provedor"], http_git, g["dono"], g["repo_time"])
 
 # COMMAND ----------
 
-desde = (datetime.now(timezone.utc) - timedelta(days=dias)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
-if config.fonte(cfg) == "tabela":
-    linhas_issues = issues_tabela.le(spark, config.tabela(cfg, "issues"),
-                                     "startswith(issue_id, :prefixo) AND criada_em >= to_timestamp(:desde)",
-                                     {"prefixo": jira.prefixo(cfg), "desde": desde})
-    issues = [issues_tabela.issue(l) for l in linhas_issues]
-else:
-    http_jira = jira.cliente(cfg, "entrega", dbutils.secrets.get)
-    issues = jira.busca(http_jira, f'project = "{j["projeto"]}" AND created >= -{dias}d ORDER BY created', changelog=True)
-prs = repo.prs_fechados(desde)
-aprov = {p["id"]: repo.aprovacoes(p["id"]) for p in prs if p["estado"] == "mesclado"}
-linhas, resumo = linha_base.calcula(issues, prs, aprov, j["status_construcao"])
 agora = datetime.now(timezone.utc)
+inicio, antes = ((agora - timedelta(days=n)).strftime("%Y-%m-%dT%H:%M:%S+00:00") for n in (dias, 2 * dias))
+# Duas janelas para trás: a issue entregue agora pode ter tido o 1º PR antes do começo desta.
+prs = repo.prs_fechados(antes)
+mesclados = linha_base.mesclados_desde(prs, inicio)
+chaves = linha_base.chaves(mesclados, j["projeto"])
+if config.fonte(cfg) == "tabela":
+    issues = [issues_tabela.issue(l) for l in issues_tabela.por_chaves(spark, config.tabela(cfg, "issues"), chaves)]
+else:
+    issues = jira.por_chaves(jira.cliente(cfg, "entrega", dbutils.secrets.get), chaves)
+aprov = {p["id"]: repo.aprovacoes(p["id"]) for p in mesclados}
+linhas, resumo = linha_base.calcula(issues, prs, mesclados, aprov, j["status_construcao"], j["projeto"])
+resumo.update(linha_base.por_etapa(linhas))
 for l in linhas:
     l["data_carga"] = agora
 
@@ -50,9 +51,5 @@ if not spark.catalog.tableExists(tabela):
 if linhas:
     spark.createDataFrame(linhas, schema=linha_base.SCHEMA_DDL).createOrReplaceTempView("novas_linhas")
     spark.sql(linha_base.merge(tabela, "novas_linhas"))
-for etapa in ("plan", "build", "review", "ponta_a_ponta"):
-    med, p85 = linha_base.mediana_p85([float(l["horas_espera"]) for l in linhas if l["etapa"] == etapa])
-    resumo[f"{etapa}_mediana_dias"] = round(med / 24, 2) if med is not None else None
-    resumo[f"{etapa}_p85_dias"] = round(p85 / 24, 2) if p85 is not None else None
 print(json.dumps(resumo, ensure_ascii=False, indent=2))
 dbutils.notebook.exit(json.dumps(resumo))

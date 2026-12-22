@@ -11,10 +11,14 @@ import re
 import unicodedata
 
 LIMITE_ISSUE = 8000
+# Dentro do limite acima. Sem a reserva, uma descrição longa apagaria a resposta do time a uma
+# pergunta da fábrica, que vem sempre no fim.
+LIMITE_COMENTARIOS = 3000
+MINIMO_COMENTARIO = 200
 
 CONTROLE_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
-TAG_RE = re.compile(r"</?\s*(issue|diff|sistema|system|instru\w*)\b[^>]*>", re.I)
-REFERENCIA_RE = re.compile(r"\{\{|\}\}")
+TAG_RE = re.compile(r"<\s*/?\s*(issue|diff|sistema|system|instru\w*)\b[^>]*>", re.I)
+REFERENCIA_RE = re.compile(r"\{(?=\{)|\}(?=\})")
 # Formatos fixos, que quase não dão falso positivo. Senha sem formato conhecido passa.
 SEGREDOS = {
     "token do Databricks": re.compile(r"\b(?:dapi|dose)[0-9a-f]{32}", re.I),
@@ -43,7 +47,7 @@ def texto(bruto, limite=LIMITE_ISSUE):
     for r in SEGREDOS.values():
         t = r.sub("[segredo removido]", t)
     t = TAG_RE.sub("[tag removida]", t)
-    t = REFERENCIA_RE.sub(lambda m: "{ {" if m.group(0) == "{{" else "} }", t)
+    t = REFERENCIA_RE.sub(lambda m: m.group(0) + " ", t)
     t = ESPACOS_RE.sub(" ", t)
     t = LINHAS_RE.sub("\n\n", t).strip()
     if len(t) > limite:
@@ -80,7 +84,21 @@ def texto_da_issue(issue, comentarios_permitidos=None):
     """Monta o texto que vai para o prompt: chave, título, descrição e, se houver,
     comentários de autores permitidos (respostas às perguntas da fase, seção 3.1)."""
     f = issue.get("fields", {})
-    blocos = [f"{issue.get('key', '')}: {f.get('summary', '')}", adf_para_texto(f.get("description"))]
-    for c in comentarios_permitidos or []:
-        blocos.append(f"Comentário de {c['autor']}:\n{c['texto']}")
-    return texto("\n\n".join(b for b in blocos if b))
+    comentarios = _comentarios(comentarios_permitidos or [])
+    descricao = texto(f"{issue.get('key', '')}: {f.get('summary', '')}\n\n{adf_para_texto(f.get('description'))}",
+                      LIMITE_ISSUE - len(comentarios))
+    # De novo sobre o conjunto: uma tag aberta na descrição podia fechar no comentário.
+    return texto(descricao + comentarios, LIMITE_ISSUE)
+
+
+def _comentarios(lista):
+    """Os comentários, do mais antigo para o mais novo, em até LIMITE_COMENTARIOS. Quando não cabem
+    todos, saem os mais antigos: a resposta mais recente é a que vale."""
+    blocos, sobra = [], LIMITE_COMENTARIOS - 60  # a marca de omitidos
+    for c in reversed(lista):
+        if sobra < MINIMO_COMENTARIO:
+            break
+        blocos.append("\n\n" + texto(f"Comentário de {c['autor']}:\n{c['texto']}", sobra - 2))
+        sobra -= len(blocos[-1])
+    fora = len(lista) - len(blocos)
+    return (f"\n\n[{fora} comentário(s) mais antigo(s) omitido(s)]" if fora else "") + "".join(reversed(blocos))

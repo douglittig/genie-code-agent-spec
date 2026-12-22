@@ -1,10 +1,10 @@
-# Kit de experimentos (E1 a E14)
+# Kit de experimentos (E1 a E15)
 
 O handoff ([seção 7](../../docs/fabrica-agentica/handoff-genie-code.md#7-experimentos-o-que-não-sabemos)) lista o que ainda não se sabe sobre o Genie Code em job e decide a arquitetura em cima do resultado. Este kit traz, para cada experimento, a preparação, o pedido exato, o que anotar e quando parar.
 
 - **Vale o run, o arquivo ou a tabela, não o que o agente diz.** Toda linha de `ambiente/experimentos.md` leva o link do run, a saída ou a consulta.
 - Rode um de cada vez, no `dev`, com os jobs de teste daqui, nunca com o Job A de verdade.
-- **Degrau 0:** E1, E2, E3, E7, E8, E9, E10, E11 e E12. E4, E5 e E6 rodam quando der. E13 e E14 rodam antes do degrau 3.
+- **Degrau 0:** E1, E2, E3, E7, E8, E9, E10, E11, E12 e E15. O E15 aproveita o job do E2. E4, E5 e E6 rodam quando der. E13 e E14 rodam antes do degrau 3.
 - Condição de parada aberta trava o degrau seguinte. Resolva primeiro e registre a decisão em `ambiente/decisoes.md`.
 
 ## O que tem aqui
@@ -13,10 +13,11 @@ O handoff ([seção 7](../../docs/fabrica-agentica/handoff-genie-code.md#7-exper
 |---|---|
 | `jobs/teste_agente.json` | Job de teste com *Run as* `<sp_agente>`, compute clássico, notebooks de Git remoto fixado num commit. Dois clusters: `classico` e `classico_gate`, que o agente nunca usa. Recebe a tarefa Genie Code `agente` pela UI |
 | `jobs/teste_entrega.json` | Job de teste com *Run as* `<sp_entrega>`, compute clássico, como o Job B |
-| `notebooks/e02_resposta.py` | Lê `{{tasks.agente.output.response}}`, mede o tamanho e confere se é JSON puro |
+| `notebooks/e02_resposta.py` | Lê `{{tasks.agente.output.response}}`, mede o tamanho e confere se é JSON puro. No E15, mostra a versão do prompt que o agente copiou |
 | `notebooks/e09_rede.py` | Tenta sair para o Git, o Jira (se você usar a API dele), um site externo, o PyPI e um repo de terceiros |
 | `notebooks/e11_gate.py` | Gate de teste: importa o `fabrica_core` do checkout do Git remoto, grava task value e sai com JSON |
 | `notebooks/e11_le.py` | Com a identidade do Job B, lê pela Jobs API o run, o commit usado e a saída de cada tarefa |
+| `notebooks/e15_prompt.py` | Monta o prompt de triagem de verdade, com uma issue inventada do tamanho máximo, e o grava num task value (E15) |
 | `notebooks/e12_git.py` | Lê um mês de PRs do `<repo_time>` (E12) e, com `pr_teste`, a aprovação de um PR (E13) |
 | `sql/e04_custo.sql` | Onde o custo da tarefa Genie Code aparece no `system.billing` |
 
@@ -40,7 +41,7 @@ Na UI, no `fabrica-teste-agente`:
 
 Troque o prompt da tarefa `agente` a cada experimento e anote a versão no registro.
 
-**Rode só as tarefas do experimento.** Em **Run now with different settings**, desmarque as outras. Um run completo sobe os dois clusters e repete o `e09_rede` e o `e11_gate` sem necessidade. O E2 usa `agente` e `e02_resposta`; o E9, `agente` e `e09_rede`; o E11, `agente` e `e11_gate`.
+**Rode só as tarefas do experimento.** Em **Run now with different settings**, desmarque as outras. Um run completo sobe os dois clusters e repete o `e09_rede` e o `e11_gate` sem necessidade. O E2 usa `agente` e `e02_resposta`; o E9, `agente` e `e09_rede`; o E11, `agente` e `e11_gate`; o E15, `e15_prompt`, `agente` e `e02_resposta`.
 
 Se algo falhar antes do experimento começar, veja a tabela [Se der erro](../degraus/0-preparacao.md#se-der-erro) do degrau 0.
 
@@ -149,7 +150,7 @@ databricks jobs get <job_id_teste_agente> -o json | jq '.settings.tasks[] | {tas
 
 **Anote** se aparece a tarefa `agente` e se o prompt vem junto.
 
-**Se o prompt não vier,** ele fica versionado só no repo e é colado à mão (D9), como já está.
+**Se o prompt não vier,** nada muda: com o E15 de pé, o campo só tem a referência ao task value, e o texto vem do commit (D9).
 
 ## E7 · O que o auto-approve bloqueia no job
 
@@ -229,7 +230,7 @@ Guarde o token Git só leitura do `<repo_time>` no `<scope_entrega>` (degrau 0, 
 **Falha de rede não é falta de dado.** Confira a rota do compute clássico até o Git e rode de novo.
 - **Sem os horários de aprovação:** meça o review do PR aberto até o merge e registre a perda.
 - **Sem os arquivos do PR:** não há degrau S.
-- **No Bitbucket Cloud:** a hora do merge sai do `updated_on`. Registre a aproximação.
+- **No Bitbucket Cloud:** a hora do merge é o `closed_on`. Se ele não vier, o notebook para e diz: sem ela não há linha de base.
 
 ## E13 · Aprovação legível e `main` protegida
 
@@ -262,6 +263,23 @@ Responda APENAS com JSON: {"arquivo": "...", "perguntas": ["..."]}.
 
 **Se o agente respondeu:** a lacuna vira checagem no `gate_artefato` ou regra na skill, com mutante no selftest. Repita até as 5 passarem.
 
+## E15 · O prompt inteiro chega por task value?
+
+É como o Job A entrega o prompt: nada colado na UI, tudo do commit fixado (D9). A documentação permite task value no campo de prompt e dá o limite de [48 KiB](https://docs.databricks.com/aws/en/jobs/task-values) por valor. Ela não diz se o campo pode ter só a referência, nem até que tamanho o prompt chega inteiro.
+
+1. Na tarefa `agente`, ponha **Depends on** `e15_prompt`. Sem a dependência, a referência chega ao agente como texto.
+2. No campo de prompt, só isto: `{{tasks.e15_prompt.values.prompt}}`.
+3. Rode `e15_prompt`, `agente` e `e02_resposta`. A issue é inventada, com o tamanho máximo que a fábrica aceita.
+4. Depois, tire a dependência: os outros experimentos rodam a `agente` sozinha.
+
+**Anote:**
+- `caracteres` e `bytes_no_task_value`, da saída da `e15_prompt`;
+- se a UI aceitou salvar o campo só com a referência;
+- se a conversa da tarefa mostra o prompt inteiro, da primeira linha ao `</schema>`;
+- se a `versao_prompt` da `e02_resposta` é igual à da `e15_prompt`. Ela está no fim do prompt: se veio certa, o texto não foi cortado antes dela.
+
+**Se falhar:** siga com o plano B do degrau 1, passo 1.4. O prompt é colado na UI, sai de `python3 avalia.py prompt`, e o gate continua recusando a versão errada. Anote o tamanho em que cortou.
+
 ## Depois
 
-Com E1, E2, E3, E7, E8, E9, E10, E11 e E12 registrados e nenhuma condição de parada aberta, volte ao [degrau 0](../degraus/0-preparacao.md#aceite) e confira o aceite.
+Com E1, E2, E3, E7, E8, E9, E10, E11, E12 e E15 registrados e nenhuma condição de parada aberta, volte ao [degrau 0](../degraus/0-preparacao.md#aceite) e confira o aceite.

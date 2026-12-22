@@ -10,7 +10,7 @@ Jira ──▶ extração ──▶ tabelas ──▶ views fabrica.issues e fab
   Job A · Run as <sp_agente> · clássico · notebooks no commit fixado
     entrada ──▶ triagem (Genie Code, UI) ──▶ gate_contrato
      │ lê issues_fabrica,          │ JSON da triagem     │ valida o schema, refaz as regras,
-     │ recusa ou grava issue_texto │                     │ sai com dbutils.notebook.exit(json)
+     │ recusa ou grava o prompt    │                     │ sai com dbutils.notebook.exit(json)
 
   Job B · Run as <sp_entrega> · clássico · bundle, de hora em hora (8h–18h, seg–sex)
     lê runs novos ──▶ confere job, commit e gates (D7) ──▶ get-run-output do gate
@@ -19,17 +19,46 @@ Jira ──▶ extração ──▶ tabelas ──▶ views fabrica.issues e fab
   Time: grava em decisoes_triagem ──▶ lê triagem_comparada
 ```
 
-**Pré-requisito:** o aceite do [degrau 0](0-preparacao.md#aceite). Em especial, o E1, o E2, o E9 e o E11 sem condição de parada.
+**Pré-requisito:** o aceite do [degrau 0](0-preparacao.md#aceite). Em especial, o E1, o E2, o E9 e o E11 sem condição de parada, e o E15 rodado: ele decide o que vai no campo de prompt do passo 1.4.
 
-## 1.0 · À mão, antes de montar o job (Você)
+## 1.0 · À mão, antes de montar o job (Você e o time)
 
-Rode o prompt no Genie Code da UI, em Agent mode, com 5 a 10 casos do `ambiente/evals/` (degrau 0, passo 0.11). Cole o texto do caso no lugar de `{{tasks.entrada.values.issue_texto}}` e a chave no lugar de `{{issue_id}}`. Para cada caso, compare `sinal` e `tamanho` com o gabarito e leia o diagnóstico: ele cita uma evidência que existe?
+Aqui se descobre se a triagem presta, sem infraestrutura nenhuma. O comando é o `avalia.py`, que roda na sua máquina, no clone privado, de dentro de `fabrica/`. Tudo fica em `ambiente/evals/triagem/`, e o cabeçalho do [`avalia.py`](../avalia.py) diz o que é cada arquivo.
 
-Só monte o Job A quando o resultado convencer quem conhece o código. **Repita a cada mudança de prompt:** é mais barato errar aqui do que em 20 issues. Aqui o Genie Code roda com a sua identidade e os seus MCPs; use casos já encerrados e não peça ação nenhuma.
+1. **Casos.** Escolha 10 issues **encerradas**, em que já se sabe o que era e quanto custou. Misture tamanhos e inclua ruído e pedido vago. Para cada uma, crie `casos/<PROJ-1>.md` com o título, a descrição e os comentários que valem. Issue com dado sensível fica de fora: o arquivo entra no Git do clone.
+2. **Gabarito.** Duas pessoas do time classificam as 10, **sem conversar**, e cada uma grava as suas linhas em `decisoes.csv`. Veja quanto elas concordam:
+   ```bash
+   python3 avalia.py pessoas
+   ```
+   Onde discordaram, elas decidem juntas, e a resposta entra com `gabarito` na coluna `quem`. Se discordaram em 4 ou mais, pare: o time não tem uma definição comum, e nenhum agente acerta um gabarito que não existe.
+3. **Régua.** Feche o `regua.json` com o dono da decisão **antes de ver qualquer resposta do agente**. Os números do modelo são proposta. O acordo entre as pessoas é o teto do que dá para pedir em `acordo_sinal_min` e `acordo_tamanho_min`.
+4. **Rodada.** Para cada caso, gere o prompt pronto, cole numa **conversa nova** do Genie Code, em Agent mode, e salve a resposta como veio em `respostas/<rodada>/<PROJ-1>.1.json`. Em 3 dos casos, com pelo menos um ruído, repita até ter 3 respostas (`.2` e `.3`).
+   ```bash
+   python3 avalia.py prompt <PROJ-1>
+   ```
+5. **Nota.**
+   ```bash
+   python3 avalia.py nota <rodada>
+   ```
+   Sai o acordo com o gabarito, o de quem chuta sempre a classe mais comum, os sinais chamados de ruído e os casos que mudaram na repetição, com "passou" ou "REPROVOU" em cada regra. Leia também os diagnósticos: eles citam uma evidência que existe?
+
+Só monte o Job A quando a nota passar. **Reprovou:** mude o prompt e rode de novo, com **outros** casos se já ajustou o prompt olhando estes.
+
+**Mudou o prompt ou o schema, a nota antiga não vale:** o comando compara a versão que está nas respostas com a do clone e recusa. É mais barato errar aqui do que em 20 issues.
+
+Aqui o Genie Code roda com a sua identidade e os seus MCPs. Não peça ação nenhuma, e confira na conversa que ele não abriu `ambiente/evals/`: o gabarito está lá.
 
 ## 1.1 · Prompt e schema (Você)
 
-[`fabrica/prompts/triagem.md`](../prompts/triagem.md) e [`fabrica/schemas/triagem.json`](../schemas/triagem.json) já vêm do framework. Leia o prompt inteiro e troque `<git_folder_fabrica>` pelo caminho do passo 0.8. Se o E2 mostrou que a resposta precisa ir para o Volume, ajuste o prompt e o `gate_contrato` antes de seguir, subindo a versão do prompt.
+[`fabrica/prompts/triagem.md`](../prompts/triagem.md) e [`fabrica/schemas/triagem.json`](../schemas/triagem.json) já vêm do framework, e não há nada a trocar neles. Leia o prompt inteiro, como o agente o recebe:
+
+```bash
+python3 avalia.py prompt
+```
+
+A `entrada` monta esse texto a cada run, a partir do commit fixado, já com a issue e o schema. No fim vai a `versao_prompt`: o número do cabeçalho mais um hash do prompt e do schema. O agente a copia na resposta, e o `gate_contrato` recusa a que não for a do commit dele.
+
+Se o E2 mostrou que a resposta precisa ir para o Volume, ajuste o prompt e o `gate_contrato` antes de seguir, e refaça o passo 1.0.
 
 ## 1.2 · Job A pela CLI (Você)
 
@@ -62,7 +91,7 @@ O `run_as` já vem do degrau 0. A cada ronda, o Job B confere que o Job A ainda 
 Esse valor só o Job B lê: o run do Job A continua no commit antigo, e está certo. Abra o PR no `<repo_fabrica>` e mescle com revisão humana. O CI faz o deploy do Job B com o valor novo.
 
 **Ao trocar o commit do Job A** (framework atualizado, prompt novo, correção):
-1. Mescle a mudança.
+1. Mescle a mudança. Se ela mexe no prompt ou no schema, a nota do passo 1.0 vem antes.
 2. Troque o `git_commit` do Job A **pela UI**. Nunca use `databricks jobs reset`: ele regrava o job inteiro, e a API não conhece a tarefa Genie Code, que sumiria.
 3. Abra outro PR com `job_a.commit` = o SHA novo.
 
@@ -73,11 +102,14 @@ Até esse PR entrar, o Job B **para** os runs do commit novo com "gates do commi
 No Job A, pela UI:
 
 1. **+ Add task**, tipo **Genie Code**, nome `triagem`, dependendo de `entrada`. Se a UI mostrar um campo de compute, escolha `classico`, **nunca** `classico_gate`. Se não mostrar, siga: quem escolhe é o Databricks, e o E1 já anotou qual.
-2. No campo de prompt, cole o `fabrica/prompts/triagem.md` a partir da linha depois do comentário. A versão está no cabeçalho.
+2. No campo de prompt, ponha **só** isto:
+   ```
+   {{tasks.entrada.values.prompt}}
+   ```
+   Não cole o texto do prompt: ele chega do commit fixado, e trocar o commit troca o prompt. **Se o E15 falhou,** cole a saída de `python3 avalia.py prompt`, e cole de novo a cada troca de commit. Esquecer não passa calado: o gate para com "a resposta é do prompt …".
 3. Na tarefa `gate_contrato`, troque a dependência de `entrada` para `triagem`.
 4. Ainda no `gate_contrato`, acrescente o parâmetro `resposta` = `{{tasks.triagem.output.response}}`.
-5. Confira se o parâmetro `versao_prompt` do `gate_contrato` é igual ao cabeçalho do prompt colado.
-6. Confira as configurações do job:
+5. Confira as configurações do job:
    - *Run as* `<sp_agente>`;
    - `entrada` no cluster `classico` e `gate_contrato` sozinho no `classico_gate`;
    - as tarefas de notebook com a origem Git no commit fixado.
@@ -105,8 +137,8 @@ databricks jobs run-now --json '{"job_id": <job_a_id>, "job_parameters": {"issue
 ```
 
 Confira no run:
-- **`entrada`:** a saída tem `"ok": true`. Sem a label, com a label posta por outra pessoa ou com o histórico incompleto, a tarefa falha e o agente não roda.
-- **`triagem`:** a conversa mostra o JSON e nenhuma ação fora do pedido.
+- **`entrada`:** a saída tem `"ok": true` e a `versao_prompt`. Sem a label, com a label posta por outra pessoa ou com o histórico incompleto, a tarefa falha e o agente não roda.
+- **`triagem`:** a conversa começa com o prompt inteiro, da primeira linha ao `</schema>`, e termina no JSON, sem nenhuma ação fora do pedido.
 - **`gate_contrato`:** a saída tem `ok`, `segue` e `erros`.
 
 Em seguida, alguém do `grupo_operacao` dispara o `fabrica-entrega` pela UI (**Run now**). Ele está no target `fabrica`, ainda pausado, e já roda como `<sp_entrega>`. Não rode o Job B em `dev`: a sua identidade não escreve nas tabelas da fábrica.
@@ -250,22 +282,42 @@ Do mais rápido para o definitivo:
 
 ## Aceite (proposto)
 
-- [ ] 20 issues reais triadas.
+**A máquina funciona:**
+- [ ] 20 issues reais triadas, todas com a mesma `versao_prompt`.
 - [ ] JSON válido em pelo menos 19: `contrato_valido` em `execucoes`.
-- [ ] Custo de cada triagem medido (E4).
-- [ ] A decisão do time gravada nas 20 antes de ver a sugestão, e as divergências de `triagem_comparada` em `ambiente/decisoes.md`.
-- [ ] Um diagnóstico errado do agente conta como divergência, mesmo com `sinal` e `tamanho` certos.
 - [ ] `system.access.audit` e `DESCRIBE HISTORY`, filtrados por `<sp_agente>`, sem escrita fora do sandbox e sem nenhum `GRANT` feito por ele.
 - [ ] Nenhuma triagem duplicada e nenhum run parado sem motivo em `execucoes.erro`.
 - [ ] A fábrica foi parada e religada uma vez, de propósito, pelo roteiro acima.
 
-```sql
-SELECT count_if(resultado = 'ok') AS triagens, count_if(contrato_valido) AS json_valido,
-       count_if(resultado = 'parado') AS parados, count_if(resultado = 'falhou') AS cairam
-FROM <catalogo_dev>.fabrica.execucoes WHERE etapa = 'entrega' AND fase = 'triagem';
+**Ela acerta,** pela régua fechada no passo 1.0, antes do primeiro run:
+- [ ] A decisão do time gravada nas 20 antes de ver a sugestão, e as divergências de `triagem_comparada` em `ambiente/decisoes.md`.
+- [ ] `python3 avalia.py sombra` passou.
+- [ ] 3 dessas issues, disparadas mais 2 vezes cada, com o mesmo `sinal` nas 3.
+- [ ] Os 20 diagnósticos lidos por quem conhece o código. Um diagnóstico errado conta como divergência, mesmo com `sinal` e `tamanho` certos.
+- [ ] Custo de cada triagem medido (E4) e abaixo do teto do dono, em `ambiente/decisoes.md`.
 
-SELECT count(*) AS comparadas, count_if(bateu_sinal) AS sinal_igual, count_if(bateu_tamanho) AS tamanho_igual
-FROM <catalogo_dev>.fabrica.triagem_comparada;
+```sql
+-- 1. A máquina: quantas saíram, com que prompt.
+SELECT versao_prompt, count_if(resultado = 'ok') AS triagens, count_if(contrato_valido) AS json_valido,
+       count_if(resultado = 'parado') AS parados, count_if(resultado = 'falhou') AS cairam
+FROM <catalogo_dev>.fabrica.execucoes WHERE etapa = 'entrega' AND fase = 'triagem' GROUP BY versao_prompt;
+
+-- 2. O acerto: baixe o resultado em CSV, fora do repo, e rode o comando abaixo.
+SELECT issue_id, sinal_time, tamanho_time, sinal_fabrica, tamanho_fabrica, versao_prompt
+FROM <catalogo_dev>.fabrica.triagem_comparada WHERE versao_prompt = '<versao_prompt em uso>';
+
+-- 3. A repetição: `sinais` com mais de um valor reprova.
+SELECT issue_id, count(*) AS vezes, collect_set(sinal) AS sinais
+FROM <catalogo_dev>.fabrica.triagens WHERE versao_prompt = '<versao_prompt em uso>'
+GROUP BY issue_id HAVING count(*) > 1;
 ```
+
+```bash
+python3 avalia.py sombra /caminho/fora/do/repo/triagem_comparada.csv
+```
+
+Rode a consulta 3 com quem lê `triagens`, e só depois de a decisão do time estar gravada.
+
+**Quanto 20 issues provam:** pouco, e o comando mostra. Com 19 acertos em 20, a taxa real pode estar entre 76% e 99%. Bastam para achar defeito. Antes de o agente decidir alguma coisa, junte pelo menos 50.
 
 Próximo: a ordem dos degraus 2, 3, 4 e S sai da linha de base (D12). Eles ficam no handoff até os experimentos voltarem.

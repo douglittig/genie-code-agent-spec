@@ -19,6 +19,7 @@ agente diz.** Roteiro de cada um em `fabrica/experimentos/README.md`.
 | E12 | | | | | | | |
 | E13 | | | | | | | |
 | E14 | | | | | | | |
+| E15 | | | | | | | |
 
 ## Notas por experimento
 

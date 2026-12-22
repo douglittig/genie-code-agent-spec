@@ -75,11 +75,10 @@ def processa(run_, saida_gate, cfg, classes, run_url=None, agora=None, erro_entr
     if not erros:
         # Refaz a checagem que decide, com o código e o schema do mesmo commit (D7).
         refeito = triagem.confere(json.dumps(gate.get("triagem"), ensure_ascii=False) if gate.get("triagem") else "",
-                                  issue_id, classes)
+                                  issue_id, classes, gate.get("versao_prompt"))
         if gate.get("ok") and (refeito["ok"] != gate.get("ok") or refeito["segue"] != gate.get("segue")):
             erros.append("a saída do gate não bate com a checagem refeita pelo Job B")
         if gate.get("ok"):
-            refeito["versao_prompt"] = gate.get("versao_prompt")
             gate = refeito
     if erros:
         return sem_triagem("parado", erros, True, contrato_valido=False)

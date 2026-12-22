@@ -51,8 +51,7 @@
       "depends_on": [{"task_key": "entrada"}],
       "notebook_task": {
         "notebook_path": "fabrica/notebooks/gate_contrato",
-        "source": "GIT",
-        "base_parameters": {"versao_prompt": "0.2.0"}
+        "source": "GIT"
       }
     }
   ]

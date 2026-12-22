@@ -39,7 +39,7 @@ class Conversao(unittest.TestCase):
             self.assertIsNone(jira.label_adicionada_por(i, "fabrica"))
             self.assertIsNone(jira.label_adicionada_por(issues_tabela.issue(
                 linha(historico_completo=completo, historico=None, criador_id="u1")), "fabrica"))
-            linhas, _ = linha_base.calcula([i], [], {}, ["Em andamento"])
+            linhas, _ = linha_base.calcula([i], [], [], {}, ["Em andamento"], "DADOS")
             self.assertEqual([(l["etapa"], l["horas_espera"]) for l in linhas], [("plan", 26.8)])
 
     def test_criada_ja_com_a_label(self):
@@ -85,6 +85,13 @@ class Leitura(unittest.TestCase):
         self.assertNotIn("DADOS-12", s.pedido[0])
         self.assertEqual(s.pedido[1], {"issue_id": "DADOS-12"})
         self.assertIsNone(issues_tabela.uma(SparkFalso([]), "t", "DADOS-12"))
+
+    def test_por_chaves(self):
+        s = SparkFalso([linha(1), linha(2)])
+        self.assertEqual(len(issues_tabela.por_chaves(s, "t", ["DADOS-1", "DADOS-2"])), 2)
+        self.assertEqual(s.pedido[1], {"chaves": "DADOS-1,DADOS-2"})
+        self.assertNotIn("criada_em", s.pedido[0])
+        self.assertEqual(issues_tabela.por_chaves(None, "t", []), [])
 
     def test_coluna_que_falta_e_issue_repetida(self):
         with self.assertRaisesRegex(ValueError, "faltam as colunas historico_completo"):

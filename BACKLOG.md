@@ -75,7 +75,7 @@ Usar como base para próximas sessões de trabalho.
 ---
 
 ### 10. Fábrica: degraus 2, 3, 4 e S
-**Contexto:** `fabrica/` já tem o degrau 0 (roteiro, SQL, kit de experimentos, linha de base) e o degrau 1 (Job A, Job B, triagem). Os degraus seguintes dependem do resultado dos experimentos E1 a E14 e da linha de base, que decide a ordem (D12).
+**Contexto:** `fabrica/` já tem o degrau 0 (roteiro, SQL, kit de experimentos, linha de base) e o degrau 1 (Job A, Job B, triagem). Os degraus seguintes dependem do resultado dos experimentos E1 a E15 e da linha de base, que decide a ordem (D12).
 **O que falta:** Com os experimentos registrados: `gate_artefato`, redator, executor, `gate_provas`, juiz e o Job B que abre PR (degrau 3), e depois detecção (2), entrega e medição (4) e revisor em sombra (S), na ordem que a linha de base indicar. O gate `provas` e o hash da aprovação já estão no `sdd-gates` (0.6.0); quem aprovou vem do PR (D14).
 **Pendência do compute clássico (D10):** os testes unitários com Spark, no shell do agente, só funcionaram com o Databricks Connect em serverless (medido em `tools/teste_build_genie_code_2.py`; regra em `sdd-workflow/PROVAS.md`). Antes do degrau 3, testar o pytest como tarefa Python de um job cluster clássico, em processo novo. Se não funcionar, essa sessão de poucos segundos fica como exceção em serverless.
 **Origem:** Decisão de 2026-12-21.
@@ -83,8 +83,8 @@ Usar como base para próximas sessões de trabalho.
 ---
 
 ### 11. Corrigir o que a revisão de 22/12 achou
-**Contexto:** A [revisão de 22/12](docs/fabrica-agentica/revisao-2026-12-22.md) achou problemas na fábrica, nos gates e nas skills. Os lotes A (antes de criar qualquer job) e C (SDD à mão) estão corrigidos.
-**O que falta:** Os lotes B e D do resumo da revisão, cada um num PR, com um teste ou mutante que falhe no código antigo. O B vem antes da linha de base; o D, antes do degrau 3 (item 10).
+**Contexto:** A [revisão de 22/12](docs/fabrica-agentica/revisao-2026-12-22.md) achou problemas na fábrica, nos gates e nas skills. Os lotes A (antes de criar qualquer job), B (antes da linha de base e do aceite do degrau 1) e C (SDD à mão) estão corrigidos.
+**O que falta:** O lote D do resumo da revisão, num PR, com um teste ou mutante que falhe no código antigo, antes do degrau 3 (item 10).
 **Origem:** Revisão pré-implantação — 2026-12-22.
 
 ---

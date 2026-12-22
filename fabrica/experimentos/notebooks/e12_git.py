@@ -13,7 +13,7 @@
 import json
 from datetime import datetime, timedelta, timezone
 
-from fabrica_core import config, git_api
+from fabrica_core import config, git_api, linha_base
 from fabrica_core.http import ErroHttp, Http
 
 dbutils.widgets.text("dias", "30")
@@ -25,10 +25,10 @@ repo = git_api.provedor(g["provedor"], http, g["dono"], g["repo_time"])
 
 desde = (datetime.now(timezone.utc) - timedelta(days=int(dbutils.widgets.get("dias")))).strftime("%Y-%m-%dT%H:%M:%SZ")
 prs = repo.prs_fechados(desde)
-mesclados = [p for p in prs if p["estado"] == "mesclado"]
+mesclados = linha_base.mesclados_desde(prs, desde)
 amostra = mesclados[:5]
 res = {"experimento": "E12", "prs_fechados": len(prs), "mesclados": len(mesclados),
-       "com_chave_de_issue": sum(1 for p in mesclados if git_api.chaves_de_issue(p)),
+       "com_chave_de_issue": sum(1 for p in mesclados if git_api.chaves_de_issue(p, cfg["jira"]["projeto"])),
        "amostra": []}
 for p in amostra:
     item = {"id": p["id"], "criado": p["criado"], "mesclado": p["mesclado"]}
