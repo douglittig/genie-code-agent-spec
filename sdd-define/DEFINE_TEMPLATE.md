@@ -183,6 +183,7 @@
 
 <!-- No Médio não há plano de tarefas: as provas ficam aqui e são aprovadas com a spec. No Grande
      e no Complexo, apague esta seção inteira (as provas vão no TASKS, pelo @sdd-po).
+     No máximo 9 critérios (o Build faz um passo por critério); acima disso, a feature é Grande.
      Uma prova por critério: uma afirmação observável, com o valor, citando o critério, e na linha
      de baixo o que a decide:
        Prova: run <nome> | <a linha que o teste imprime ao passar, com PASSED>
@@ -204,7 +205,8 @@ Prova: {run unit | tests/unit/test_x.py::test_r1_1_o_que_confere PASSED}
 
 <!-- Preenchido só quando o usuário aprovar, com a versão aprovada e as palavras dele:
      **Aprovado**: AAAA-MM-DD — v1.0 — usuário: "palavras do usuário" — sha256: <saída de `sdd_gates hash`>
-     Aprovar não cria versão. Aprovação de uma versão anterior: mantenha como texto simples,
+     Aprovar não cria versão. Mudar o Status ou gravar a chave na linha Jira da Identificação
+     depois também não: as duas ficam fora do hash. Aprovação de uma versão anterior: mantenha como texto simples,
      sem o negrito, para o gate ler só a última. -->
 
 ## Histórico de revisões

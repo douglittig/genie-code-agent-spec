@@ -29,7 +29,7 @@ Vale em toda feature, mesmo que nenhuma outra skill tenha sido aberta.
    sua recomendação. Suposição nunca substitui pergunta. Sem ninguém para responder, termine o
    turno com as perguntas.
    - Há duas paradas humanas: **aprovar a spec** e **aprovar o plano de tarefas** (no tamanho
-     Médio, só a spec).
+     Médio, só a spec). No Pequeno, é o "ok" na spec de uma linha, no chat.
    - Toda aprovação é gravada no artefato, com a versão aprovada e as palavras do usuário:
      `**Aprovado**: AAAA-MM-DD — v<versão> — usuário: "<palavras dele>" — sha256: <hash>`. O hash
      sai de `python3 -m sdd_gates hash <artefato>`, rodado na hora em que o usuário aprova, e
@@ -62,17 +62,18 @@ Vale em toda feature, mesmo que nenhuma outra skill tenha sido aberta.
 
 **A complexidade define a profundidade, não um pipeline fixo.** Antes de começar, classifique a
 feature, anuncie o tamanho em uma linha com o motivo e deixe o usuário corrigir. Grave no state,
-que nasce no começo do Define (Passo 0 do `@sdd-define`).
+que nasce no começo do Define (Passo 0 do `@sdd-define`); o Pequeno não tem state.
 
 | Tamanho | Exemplos em dados | Etapas |
 |---|---|---|
-| **Pequeno** | Corrigir um filtro, renomear coluna, ajustar uma query; ≤ 3 arquivos, cabe numa frase | Spec de uma linha no chat (critério + teste) → `@sdd-build` |
-| **Médio** | Tabela ou coluna derivada nova num pipeline que já existe; job novo com padrão conhecido; < 10 tarefas | `@sdd-define` (curto) → `@sdd-build` → `@sdd-ship` |
-| **Grande** | Pipeline novo, mudança no modelo de dados, vários componentes | `@sdd-define` → `@sdd-po` → `@sdd-design` → `@sdd-build` → `@sdd-ship`; `@sdd-staff-engineer` antes do PO se houver decisão de arquitetura |
-| **Complexo** | Domínio novo, migração, vários sistemas, requisito ambíguo | `@sdd-define` (com áreas cinzentas) → `@sdd-staff-engineer` → `@sdd-po` → `@sdd-design` → `@sdd-build` → `@sdd-ship` |
+| **Pequeno** | Corrigir um filtro, renomear coluna, ajustar uma query; ≤ 3 arquivos, cabe numa frase | Spec de uma linha no chat (critério + teste) → `@sdd-build` (seção "Tamanho Pequeno") → Entrega |
+| **Médio** | Tabela ou coluna derivada nova num pipeline que já existe; job novo com padrão conhecido; < 10 tarefas (até 9 critérios) | `@sdd-define` (curto) → `@sdd-build` → Entrega → `@sdd-ship` |
+| **Grande** | Pipeline novo, mudança no modelo de dados, vários componentes | `@sdd-define` → `@sdd-po` → `@sdd-design` → `@sdd-build` → Entrega → `@sdd-ship`; `@sdd-staff-engineer` antes do PO se houver decisão de arquitetura |
+| **Complexo** | Domínio novo, migração, vários sistemas, requisito ambíguo | `@sdd-define` (com áreas cinzentas) → `@sdd-staff-engineer` → `@sdd-po` → `@sdd-design` → `@sdd-build` → Entrega → `@sdd-ship` |
 
 **Regras:**
-- **Define e Build sempre existem.** No Pequeno, o Define é a spec de uma linha no chat, sem arquivo.
+- **Define, Build e Entrega sempre existem.** No Pequeno, o Define é a spec de uma linha no chat, sem
+  arquivo, e a feature acaba na Entrega, sem Ship.
 - **Áreas cinzentas** (exploração de opções dentro do `@sdd-define`) só no Complexo, ou quando a ideia ainda é vaga.
 - **Staff Engineer (ADR)** quando há decisão de arquitetura: padrão novo, tecnologia nova, trade-off
   com consequência duradoura.
@@ -82,9 +83,14 @@ que nasce no começo do Define (Passo 0 do `@sdd-define`).
 - **Design** sempre no Grande e no Complexo, depois do plano aprovado: diz como cada task vira um
   componente no Databricks. Se precisar de task nova, o plano ganha versão nova e volta para
   aprovação.
-- **Válvula de segurança:** o Build sempre começa listando os passos atômicos. Se a lista passar de
-  5 passos, ou tiver dependências complicadas, **pare** e suba o tamanho: a etapa foi pulada por
-  engano.
+- **Teto do Médio: 9 critérios.** Sem plano de tarefas, o Build faz um passo por critério, e 10
+  tarefas já é Grande. O teto é conferido **antes da aprovação**, pelo gate `define`. Critérios que
+  dependem uns dos outros a ponto de pedir um plano também são Grande, e isso o gate não vê: decida
+  antes de pedir a aprovação.
+- **Válvula de segurança:** o Build sempre começa listando os passos atômicos. **Pare** e suba o
+  tamanho se um Pequeno mostrar mais de um critério ou mais de 3 arquivos. No Médio, a lista segue
+  os critérios aprovados e não passa do teto; trabalho que nenhum critério cobre é mudança de spec
+  (`@sdd-iterate`), e só ela pode mudar o tamanho.
 
 ---
 
@@ -94,7 +100,7 @@ Aprovar a spec e o plano libera **só o que é local ou do ambiente de desenvolv
 
 | Liberado pela aprovação | Exige um "ok" explícito, para aquela ação |
 |---|---|
-| Editar código, testes e docs na branch da feature | `git push` da branch da feature: um "ok" por lote do Build, pedido no fim do lote; push para a `main`, force-push, merge, abrir PR |
+| Editar código, testes e docs na branch da feature | `git push` da branch da feature: um "ok" por lote do Build, pedido no fim do lote; push para a `main`, force-push, abrir PR. O merge é sempre humano, no provedor de Git |
 | Commit na branch da feature (com o Git CLI do Git Folder, o commit fica local; o push é outra ação) | `databricks bundle deploy`, `bundle run` e `bundle destroy` em **qualquer** target, inclusive o de desenvolvimento. A ferramenta de execução do Genie Code bloqueia o deploy sem a autorização explícita do usuário |
 | Rodar testes no compute (inclusive a sessão do Databricks Connect no serverless que os testes abrem) | Escrever, alterar ou apagar tabela fora do schema de desenvolvimento |
 | `databricks bundle validate` | `DROP`, `TRUNCATE` ou `DELETE` em tabela que esta feature não criou |
@@ -119,7 +125,7 @@ plataforma bloqueia o push para a `main`, mesmo com o ok do usuário.
 
 Um gate é um script que decide, por código, se a etapa pode avançar. O código dos gates fica num
 **segundo Git Folder deste mesmo repo, fora de `.assistant`**, chamado `sdd-gates`. Versão mínima
-exigida por estas skills: **0.6.0**.
+exigida por estas skills: **0.7.0**.
 
 Duas coisas que o Genie Code bloqueia, e que você não deve tentar contornar:
 - executar scripts dentro de `.assistant/skills` (nem copiando o código de lá);
@@ -164,29 +170,56 @@ critério (formato, tipo por critério, matriz de testes padrão, antipadrões).
 | Planejamento | `@sdd-po` | `docs/planning/TASKS_{FEATURE}.md` (matriz de testes, gates, histórias + tasks, provas) + Jira, se houver `jira_key`; gate `sdd_gates tasks` |
 | Design | `@sdd-design` | `docs/designs/DESIGN_{FEATURE}.md`; conferido pelo gate `sdd_gates tasks` |
 | Build | `@sdd-build` | código + `.sdd/features/{FEATURE}/BUILD_REPORT.md` |
+| Entrega | `@sdd-dev-workflow` (Passos 4 a 7) + `@sdd-code-reviewer` | PR revisado e mesclado por uma pessoa; link no state |
 | Ship | `@sdd-ship` | `.sdd/archive/{FEATURE}/` + ticket fechado |
 
 **Transversais:**
 - `@sdd-doc` documenta o fim de cada etapa no Jira, se houver `jira_key` no state.
 - `@sdd-iterate` cuida de mudança de requisito no meio do caminho.
-- `@sdd-dev-workflow` cuida de branch, commit e PR.
-- `@sdd-code-reviewer` faz a revisão antes do merge.
+- `@sdd-dev-workflow` cuida da criação da branch, no começo, e da Entrega, no fim.
+- `@sdd-code-reviewer` faz a revisão antes do PR.
 
 Cada skill de etapa define o próprio gate. O orquestrador não repete os gates: ele garante que a
 etapa certa rode e que o fim de etapa aconteça.
 
 ### Fim de etapa
 
-Toda etapa termina igual:
+Do Médio em diante, toda etapa termina igual:
 
 1. Gerar o artefato da etapa.
 2. Atualizar `.sdd/features/{FEATURE}/state.md`: etapa, resultado do gate, aprovação.
-3. Chamar `@sdd-doc` se houver `jira_key` (ele faz preview antes de escrever no Jira).
-4. Propor o próximo passo. Numa parada humana (spec, plano), **esperar** o usuário.
+3. Chamar `@sdd-doc` se houver `jira_key` (ele faz preview antes de escrever no Jira, e registra no
+   state o que postou).
+4. **Fazer o commit** do que a etapa mudou em `docs/` e `.sdd/`, na branch da feature
+   (`docs(<feature>): spec aprovada`). Artefato fora do git não chega ao PR, e o gate `provas` avisa
+   de árvore suja. O Build tem ordem própria: o commit do report vem antes do `provas` final.
+5. Propor o próximo passo. Numa parada humana (spec, plano), **esperar** o usuário.
 
 O state é a fonte da verdade da feature: tamanho, `jira_key`, URL do Confluence, etapa atual,
 caminho dos artefatos, aprovações e log do Jira. Nasce no Define (template
 `sdd-define/STATE_TEMPLATE.md`) e vai para o archive no Ship.
+
+### Entrega (depois do Build, antes do Ship)
+
+É onde o código sai da branch e chega à `main`. Vale para todos os tamanhos. O `@sdd-dev-workflow`
+tem os comandos, do Passo 4 ao 7:
+
+1. **Revisão automática:** `@sdd-code-reviewer` nas mudanças da branch. Problema CRÍTICO ou ERRO:
+   corrija, faça o commit e, do Médio em diante, rode o `provas` sem filtro de novo.
+2. **Push e PR:** peça o "ok" dizendo as duas ações, a branch e o destino. A descrição do PR leva os
+   critérios de aceite, a última linha do `provas` e o commit em que ele rodou (no Pequeno, o
+   critério e o teste). Sem ferramenta para abrir o PR (`gh` ou o MCP do Bitbucket), entregue o
+   título e a descrição prontos, e peça o link a quem abrir.
+3. **State** (do Médio em diante): grave o link do PR e chame o `@sdd-doc`. Faça o commit e o push
+   desse registro; o "ok" do item 2 cobre os dois, se você disser isso ao pedir.
+4. **Revisão do time:** cada comentário vira commit novo, com o `provas` verde de novo e um "ok" para
+   o push.
+5. **Merge:** é de uma pessoa, no provedor de Git. Nunca faça o merge, nem com tudo verde. Diga que
+   falta o merge e termine o turno.
+6. **PR mesclado:** `@sdd-ship`. No Pequeno, a feature acabou.
+
+**Commit que só mexe em `.sdd/`** (o link do PR, a linha do gate, o log do Jira) não muda código nem
+prova: não pede o `provas` de novo.
 
 ---
 
@@ -237,6 +270,7 @@ de antemão: a ausência do arquivo é o estado certo de uma etapa pulada.
 | Raio de ação | *blast radius* |
 | Gate | *gate* |
 | Parada humana | *human checkpoint* |
+| Entrega | *delivery* (push, revisão, PR e merge) |
 | Área cinzenta | *gray area* |
 
 ---

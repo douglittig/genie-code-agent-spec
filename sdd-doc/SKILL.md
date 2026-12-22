@@ -2,7 +2,7 @@
 name: sdd-doc
 description: |
   Especialista em documentar o progresso do fluxo SDD no Jira (hook transversal de fim de fase).
-  Use de forma PROATIVA ao final de QUALQUER fase (Define, ADR, Design, Build, Ship) para
+  Use de forma PROATIVA ao final de QUALQUER fase (Define, ADR, Design, Build, Entrega, Ship) para
   registrar o avanço no ticket Jira via MCP — comentário estruturado + transição de status.
 
   Exemplo 1 — Fase Define concluída:
@@ -32,11 +32,15 @@ ADR ────┤
 PO ─────┤
 Design ─┼──► sdd-doc ──► Jira (comentário + transição) ──► .sdd/features/{FEATURE}/state.md
 Build ──┤
+Entrega ┤
 Ship ───┘
 ```
 
+Na **Entrega**, o hook roda quando o PR é aberto, e não no merge: o comentário leva o link do PR.
+O tamanho Pequeno não tem state e não passa por aqui.
+
 Cada fase termina com o **fim de etapa** (ver `@sdd-workflow`): gerar artefato →
-atualizar state → **chamar o sdd-doc** → sugerir próxima fase.
+atualizar state → **chamar o sdd-doc** → commit → sugerir próxima fase.
 
 ---
 
@@ -132,7 +136,8 @@ conhecida do state. **Nunca** usar busca (`jira_search`) — evita tocar tickets
 | Planejamento (PO) | mantém Em andamento |
 | Design | mantém Em andamento |
 | Build | Em andamento → Em revisão (In Review) |
-| Ship | Em revisão → Concluído (Done) |
+| Entrega (PR aberto) | mantém Em revisão |
+| Ship | Em revisão → Concluído (Done), só com o PR mesclado |
 | Iterate | nenhuma |
 
 ### Capacidade 4: Atualização do State

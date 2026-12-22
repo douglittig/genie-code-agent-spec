@@ -62,16 +62,16 @@ O prefixo indica a origem da skill:
 
 | Skill | Fase | Status | Propósito |
 |-------|------|--------|-----------|
-| `sdd-workflow` | — | **PRONTO** | Orquestrador: tamanho da feature, contrato de execução, raio de ação no Databricks, fim de etapa |
+| `sdd-workflow` | — | **PRONTO** | Orquestrador: tamanho da feature, contrato de execução, raio de ação no Databricks, fim de etapa, Entrega (push, revisão, PR e merge humano, entre o Build e o Ship) |
 | `sdd-define` | 1 | **PRONTO** | Spec de dados testável (Confluence via MCP): critérios EARS, rubrica de requisitos implícitos, áreas cinzentas, gate `sdd_gates define`, aprovação gravada → `docs/specs/DEFINE_*.md` (+ `jira_key` e state) |
 | `sdd-staff-engineer` | 2 | **PRONTO** | Revisão de spec, decisão arquitetural → `docs/adr/ADR_*.md` |
 | `sdd-po` | 3 | **PRONTO** | Matriz de testes e níveis de gate → histórias (Fibonacci) → tasks atômicas com teste e nível de gate → uma prova por critério → `docs/planning/TASKS_*.md` + gate `sdd_gates tasks`; Jira quando há épico |
 | `sdd-design` | 4 | **PRONTO** | Abordagens confirmadas, componentes ligados a critérios e tasks, onde a regra roda, riscos, dado ruim, reaproveitamento e decisões → `docs/designs/DESIGN_*.md` (conferido pelo gate `tasks`) |
-| `sdd-build` | 5 | **PRONTO** | Implementação delegando às `@databricks-*` → código + `.sdd/features/{FEATURE}/BUILD_REPORT.md` |
-| `sdd-ship` | 6 | **PRONTO** | Archive + lições aprendidas + fechamento do ticket → `SHIPPED_*.md` |
+| `sdd-build` | 5 | **PRONTO** | Implementação delegando às `@databricks-*` → código + `.sdd/features/{FEATURE}/BUILD_REPORT.md`; no Pequeno, um caminho curto: critério e teste no chat, sem documento |
+| `sdd-ship` | 6 | **PRONTO** | Só com o PR mesclado: archive + lições aprendidas + fechamento do ticket → `SHIPPED_*.md` |
 | `sdd-iterate` | cross | **PRONTO** | Mudanças mid-stream com análise de cascata |
 | `sdd-doc` | cross | **PRONTO** | Hook de fim de fase: comentário + transição no Jira (MCP) |
-| `sdd-dev-workflow` | 4+ | EM DESENVOLVIMENTO | Branch → código → validação → PR → merge |
+| `sdd-dev-workflow` | 4+ | EM DESENVOLVIMENTO | Branch → código → validação → PR → merge; numa feature do SDD, só a Entrega (Passos 4 a 7) |
 | `sdd-code-reviewer` | 4+ | EM DESENVOLVIMENTO | Code review: segurança, qualidade, performance |
 
 > **Reescrita parcial:** `sdd-workflow`, `sdd-define`, `sdd-po` e `sdd-design` estão no formato novo (passos numerados, gate por código); `sdd-build`, `sdd-ship` e `sdd-iterate` ainda seguem o do AgentSpec (níveis de confiança, checklists), com os gates do formato novo já encaixados: `--executar` antes da 1ª mudança, `provas` no fim de cada task, Médio sem TASKS nem DESIGN no Ship e o TASKS na cascata do Iterate. O `sdd_gates` tem `define`, `tasks`, `provas`, `hash` e `selftest`.
@@ -101,8 +101,8 @@ Este repositório **é** um harness. Mapa dos 6 componentes:
 | **Instructions & Rule Files** | `CLAUDE.md`, `AGENTS.md` e os `SKILL.md` das skills (incl. a família `sdd-*`) | ✅ |
 | **Tools** | MCP Confluence (`confluence_get_page`) + Jira (`jira_get_issue`, `jira_get_transitions`, `jira_add_comment`, `jira_transition_issue`, `jira_create_issue`) — limite de 20 ferramentas | ✅ |
 | **Sandbox / execução** | Genie Code Agent mode no workspace Databricks; compute definido no Contexto Técnico do DEFINE | ✅ |
-| **Orchestration** | Tamanho da feature (Pequeno → Complexo) escolhe as etapas + fim de etapa; handoffs Define→ADR→PO→Design→Build→Ship; delegação às `@databricks-*` pela coluna "Constrói com" do DESIGN; `sdd-doc` como hook transversal | ✅ |
-| **Guardrails / Hooks** | Define, PO e Design: gates por código (`sdd_gates`). Build, Ship e escrita no Jira: **prompt-level** (checklists nas skills). **Nenhum hook** obriga o agente a cumprir | ⚠️ parcial |
+| **Orchestration** | Tamanho da feature (Pequeno → Complexo) escolhe as etapas + fim de etapa; handoffs Define→ADR→PO→Design→Build→Entrega→Ship; delegação às `@databricks-*` pela coluna "Constrói com" do DESIGN; `sdd-doc` como hook transversal | ✅ |
+| **Guardrails / Hooks** | Define, PO, Design e as provas do Build: gates por código (`sdd_gates`). O resto do Build, o Ship e a escrita no Jira: **prompt-level** (checklists nas skills). **Nenhum hook** obriga o agente a cumprir, e o hash da aprovação não prova quem aprovou | ⚠️ parcial |
 | **Observability** | Ledger `.sdd/features/{FEATURE}/state.md` (trajetória das fases + log de ações no Jira), `BUILD_REPORT_*`, `SHIPPED_*`, archive | ⚠️ sem custo/latência/evals |
 
 ### Guardrails inegociáveis
@@ -122,6 +122,7 @@ Regras que o agente **nunca** deve esquecer — valem em qualquer fase:
 | Aprovação da spec e do plano gravada com as palavras do usuário — nunca inventada | Contrato de execução (`sdd-workflow`) |
 | Raio de ação: a aprovação libera editar e commitar na branch da feature e testar no ambiente de desenvolvimento; push, `bundle deploy`/`run`/`destroy` em **qualquer** target (inclusive dev), tabela fora do dev, grant e schedule pedem ok explícito | Contrato de execução (`sdd-workflow`) |
 | Teste nasce do critério de aceite; nunca enfraquecer, pular ou apagar teste para passar | Contrato de execução (`sdd-workflow`) |
+| O merge é humano; Ship e ticket em Concluído só com o PR mesclado | Entrega (`sdd-workflow`), `sdd-ship`, `sdd-doc` |
 
 **Lacuna conhecida:** fora os gates do `sdd_gates`, esses guardrails são *instruções*, não código determinístico, e mesmo os gates só rodam se o agente os chamar. O paper é explícito que hooks existem justamente para "o que o agente nunca deveria esquecer mas sempre esquece". Fechar isso exige enforcement real (pre-commit, `PreToolUse`, branch protection) — ver [`BACKLOG.md`](BACKLOG.md) itens 4 e 7.
 

@@ -18,6 +18,11 @@ description: |
 
 > Fluxo de desenvolvimento seguro para repositórios com branch protection em `main`.
 
+> **Feature do SDD, já construída pelo `@sdd-build`:** esta skill é a etapa **Entrega**. Entre direto
+> no **Passo 4** e vá até o 7, com a ordem e as regras da seção Entrega do `@sdd-workflow`. Os Passos
+> 0 a 3 já aconteceram: a aprovação da spec liberou os commits na branch, e o "ok" passo a passo
+> daqui vale para o push e o PR.
+
 ## Regras de Ouro
 
 **Nunca modificar código sem discussão prévia. Nunca commitar diretamente na `main`.**
@@ -134,7 +139,7 @@ ruff format --check .
 pyright  # ou mypy
 
 # Testes
-pytest
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider
 ```
 
 **Gate:** sem erros críticos de linting, tipo ou teste antes do push.
@@ -201,6 +206,9 @@ Por padrão, aplicar:
 
 - Revisão por pelo menos 1 desenvolvedor do time
 - Dual AI review: análise estática + `@sdd-code-reviewer` arquitetural
+
+**O merge é de uma pessoa, no provedor de Git.** O agente nunca faz o merge: diz que falta e espera.
+Numa feature do SDD, o `@sdd-ship` só começa depois dele.
 
 ### Bloqueadores que impedem merge
 

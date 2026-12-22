@@ -22,6 +22,8 @@ Erros (exit 1):
   - Qn.m citado que não está no Registro; frase entre aspas que não está no pedido ou na linha Qn.m
   - tamanho Médio sem a seção Provas, ou com provas que não passam nas regras do gate tasks
     (uma por critério, com a linha **Build** e o comando que decide cada uma)
+  - tamanho Médio com mais de 9 critérios: o Build faz um passo por critério, e acima disso a
+    feature é Grande. Só antes da aprovação; com --aprovado e --executar, vira aviso
   - com --aprovado: sem linha **Aprovado** com a versão e as palavras do usuário, aprovação de
     uma versão que não é a última do Histórico de revisões, conteúdo com hash diferente do
     aprovado (mudou depois de aprovar, sem versão nova), pergunta em aberto, pergunta do
@@ -89,6 +91,10 @@ TERMOS_VAGOS = [
 
 # Origens aceitas para uma suposição (texto normalizado, sem acento)
 ORIGENS_SUPOSICAO = ("codigo", "usuario delegou", "usuario nao quis discutir")
+
+# Teto do Médio na tabela de tamanhos do @sdd-workflow (menos de 10 tarefas): sem plano de tarefas,
+# o Build faz um passo por critério.
+MAX_CRITERIOS_MEDIO = 9
 
 REQ_RE = re.compile(r"^###\s+(R\d+)\s*:")
 CRIT_RE = re.compile(r"^\s*[-*]\s+\*\*(R\d+\.\d+)\*\*\s*(.*)$")
@@ -383,6 +389,11 @@ def valida(caminho, aprovado=False, executar=False):
                      "comando que a decide (guia: sdd-workflow/PROVAS.md)")
         else:
             provas = md.confere_provas(sec_provas, list(criterios), rel)
+        if len(criterios) > MAX_CRITERIOS_MEDIO:
+            # Depois de aprovada, a spec não trava por isto: o teto é para decidir o tamanho antes
+            (rel.aviso if aprovado else rel.erro)(
+                f"tamanho Médio com {len(criterios)} critérios (máximo {MAX_CRITERIOS_MEDIO}): o Build faz um "
+                "passo por critério. Suba para Grande (plano de tarefas no @sdd-po) ou divida a feature")
     elif sec_provas is not None:
         rel.aviso(f"seção '## Provas' num DEFINE {tam}: no Grande e no Complexo as provas ficam no "
                   "TASKS (@sdd-po); apague a seção daqui")

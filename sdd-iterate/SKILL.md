@@ -225,6 +225,8 @@ Após registrar a mudança nos documentos impactados e no state (`.sdd/features/
 
 Isso mantém o ticket rastreando também as mudanças de escopo, não só o caminho feliz.
 
+Depois, faça o commit dos documentos e do state na branch da feature (`docs(<feature>): …`).
+
 ---
 
 ## Lembre-se

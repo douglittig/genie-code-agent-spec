@@ -157,7 +157,9 @@ rodou.
    as decisões. Se ele discordar de uma decisão, ajuste antes do Build.
 2. Atualize o state: etapa Design concluída, artefato, a abordagem confirmada e a linha do gate.
 3. Chame `@sdd-doc` se houver `jira_key` (comentário no épico; ele faz preview antes).
-4. Proponha o próximo passo: `@sdd-build`, que começa rodando `sdd_gates tasks … --executar`.
+4. Faça o commit do DESIGN, do state e do TASKS, se mudou, na branch da feature
+   (`docs(<feature>): design`).
+5. Proponha o próximo passo: `@sdd-build`, que começa rodando `sdd_gates tasks … --executar`.
 
 ---
 

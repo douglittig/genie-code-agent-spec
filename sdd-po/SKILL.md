@@ -196,8 +196,10 @@ Sem `jira_key` no state, pule: o plano vale igual, e o state registra "Jira pend
 1. Confirme o épico com `jira_get_issue(jira_key)`. Opere **só** sob esse épico; nunca use busca
    (`jira_search`) para achar onde criar.
 2. Mostre o que vai ser criado (histórias, pontos, tasks) e espere o "ok" para essa ação.
-3. Crie e grave cada chave na linha `**Jira:**` da história no TASKS. Gravar as chaves não cria
-   versão nova.
+3. Crie e grave cada chave na linha `**Jira:**` da história no TASKS, a dela e as das tasks:
+   `**Jira:** PROJ-124 (T1 PROJ-130, T2 PROJ-131)`. Gravar as chaves não cria versão nova: essa linha
+   e a do épico, na Identificação, ficam fora do hash. Chave em qualquer outro lugar (na tabela de
+   tasks, no título) muda o hash e derruba a aprovação.
 
 ## Passo 10 — State e fim de etapa
 
@@ -205,7 +207,8 @@ Sem `jira_key` no state, pule: o plano vale igual, e o state registra "Jira pend
    (versão e palavras) e as chaves criadas no Jira.
 2. Chame `@sdd-doc` se houver `jira_key` (comentário no épico com o resumo do plano; ele faz
    preview antes).
-3. Proponha o próximo passo: `@sdd-design`.
+3. Faça o commit do TASKS e do state na branch da feature (`docs(<feature>): plano aprovado`).
+4. Proponha o próximo passo: `@sdd-design`.
 
 **Plano mudou depois de aprovado** (task nova, dependência nova, história quebrada, inclusive
 por causa do Design): versão nova no Histórico de revisões, Status "Em revisão", gate de novo e

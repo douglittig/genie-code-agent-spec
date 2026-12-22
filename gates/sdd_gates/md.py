@@ -25,8 +25,15 @@ HASH_RE = re.compile(r"sha256:\s*([0-9a-f]{12,64})\b", re.I)
 TAMANHO_HASH = 16
 STATUS_RE = re.compile(r"^\|\s*\**\s*Status\s*\**\s*\|", re.I)
 # O que muda ao aprovar e não entra no hash: a própria aprovação, o histórico (a versão tem
-# checagem própria) e a linha Status da Identificação.
+# checagem própria), a linha Status da Identificação e as linhas do Jira.
 FORA_DO_HASH = ("Aprovação", "Histórico de revisões")
+# As chaves do Jira chegam depois da aprovação (@sdd-define, Passo 9; @sdd-po, Passo 9). Só ficam
+# fora do hash no lugar do template: a linha da Identificação e a linha **Jira:** das histórias.
+# "Jira" em qualquer outro lugar é conteúdo.
+JIRA_FORA_DO_HASH = {
+    "identificacao": re.compile(r"^\|\s*\**\s*(?:[ÉE]pico\s*\(Jira\)|Jira)\s*\**\s*\|", re.I),
+    "historias": re.compile(r"^\s*(?:[-*]\s+)?\**\s*Jira\s*\**\s*:", re.I),
+}
 PLACEHOLDER_RE = re.compile(r"\{[^{}\n]{1,80}\}")
 
 
@@ -160,15 +167,16 @@ def ultima_aprovacao(linhas):
     return lista[-1] if lista else None
 
 
-def hash_artefato(texto):
+def hash_artefato(texto, com_jira=False):
     """Hash do conteúdo que a aprovação cobre (16 caracteres hexadecimais).
 
-    Fica fora o que muda ao aprovar: as seções de FORA_DO_HASH, a linha Status e os
-    comentários HTML do template. Espaço no fim da linha e linha em branco não contam,
-    para que reformatar não pareça mudança. Blocos de código contam: SQL é conteúdo.
+    Fica fora o que muda ao aprovar: as seções de FORA_DO_HASH, a linha Status, as linhas do
+    Jira (JIRA_FORA_DO_HASH) e os comentários HTML do template. Espaço no fim da linha e linha
+    em branco não contam, para que reformatar não pareça mudança. Blocos de código contam: SQL
+    é conteúdo. `com_jira` dá o hash como ele era até a 0.6.0, com as linhas do Jira.
     """
     alvos = {normaliza(t) for t in FORA_DO_HASH}
-    saida, pulando, nivel_pulo, em_codigo = [], False, 0, False
+    saida, pulando, nivel_pulo, em_codigo, linha_jira = [], False, 0, False, None
     for linha in sem_comentarios_html(texto.splitlines()):
         if linha.lstrip().startswith("```"):
             em_codigo = not em_codigo
@@ -179,10 +187,24 @@ def hash_artefato(texto):
                 pulando = False
             if not pulando and any(t == a or t.startswith(a + " (") for a in alvos):
                 pulando, nivel_pulo = True, n
+            if n <= 2:
+                linha_jira = None if com_jira else JIRA_FORA_DO_HASH.get(t.split(" (")[0])
         if pulando or STATUS_RE.match(linha) or not linha.strip():
+            continue
+        if linha_jira and not em_codigo and linha_jira.match(linha):
             continue
         saida.append(linha.rstrip())
     return hashlib.sha256("\n".join(saida).encode("utf-8")).hexdigest()[:TAMANHO_HASH]
+
+
+def hash_confere(texto, aprovado):
+    """O hash gravado na aprovação é deste conteúdo?
+
+    Vale também o hash da 0.6.0 ou anterior, que incluía as linhas do Jira: se ele bate, nada
+    mudou desde a aprovação, e subir a versão dos gates não pode pedir aprovação de novo.
+    """
+    alvo = aprovado.lower()[:TAMANHO_HASH]
+    return any(hash_artefato(texto, com_jira=j).startswith(alvo) for j in (False, True))
 
 
 def linha_da_ultima_aprovacao(linhas):
@@ -221,7 +243,7 @@ def confere_aprovacao(linhas, rel, artefato="o artefato", texto=None):
         if m is None:
             rel.aviso(f"aprovação sem o hash do conteúdo aprovado: rode `python3 -m sdd_gates hash <arquivo>` "
                       f"na hora em que o usuário aprovar e termine a linha **Aprovado** com ' — sha256: {atual}'")
-        elif not atual.startswith(m.group(1).lower()[:TAMANHO_HASH]):
+        elif not hash_confere(texto, m.group(1)):
             rel.erro(f"o conteúdo d{artefato} mudou depois da aprovação (sha256 aprovado {m.group(1)[:TAMANHO_HASH]}, "
                      f"atual {atual}): grave versão nova no Histórico de revisões e peça aprovação nova")
     return versao

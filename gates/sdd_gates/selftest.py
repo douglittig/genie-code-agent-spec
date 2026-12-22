@@ -94,6 +94,10 @@ MUTANTES_DEFINE = [
     ("critério mudado depois da aprovação, sem versão nova",
      lambda t: troca(t, "DEVE manter só o de maior `atualizado_em`", "DEVE manter só o de menor `atualizado_em`"),
      ["--aprovado"], "mudou depois da aprovação"),
+    ("linha 'Jira' fora da Identificação mudada depois da aprovação",
+     lambda t: troca(aprova(troca(t, "| **Compute** | serverless |", "| **Compute** | serverless |\n| **Jira** | lê só o projeto DADOS |")),
+                     "lê só o projeto DADOS", "lê todos os projetos"),
+     ["--aprovado"], "mudou depois da aprovação"),
     ("aprovação sem o hash (estrito)",
      sem_hash, ["--aprovado", "--estrito"], "sem o hash do conteúdo aprovado"),
     ("critério sem DEVE",
@@ -311,7 +315,23 @@ def define_medio(texto):
     return aprova(troca(t, "## Aprovação", PROVAS_MEDIO + "\n## Aprovação"))
 
 
+def com_criterios(texto, total):
+    """O DEFINE Médio de exemplo (6 critérios) com critérios a mais até `total`, cada um com
+    origem e prova: a única diferença para a fixture é a quantidade."""
+    extras = [f"R2.{n}" for n in range(4, total - 2)]
+    t = troca(texto, "até 06h30 (America/Sao_Paulo).\n", "até 06h30 (America/Sao_Paulo).\n" + "".join(
+        f"- **{c}** O pipeline DEVE gravar a coluna `c{c[3:]}` sem nulos.\n" for c in extras))
+    t = troca(t, '| R2.3 | pedido: "até as 7h" |\n', '| R2.3 | pedido: "até as 7h" |\n' + "".join(
+        f"| {c} | Confluence › Qualidade de Dados |\n" for c in extras))
+    return aprova(troca(t, "\n## Aprovação", "".join(
+        f"\n**P{c[3:]}0** — A coluna `c{c[3:]}` não tem nulo ({c})\nProva: `python3 tests/integracao/confere_nulos.py c{c[3:]}`\n"
+        for c in extras) + "\n## Aprovação"))
+
+
 MUTANTES_DEFINE_MEDIO = [
+    ("Médio com mais critérios que o teto do Build",
+     lambda t: com_criterios(t, define.MAX_CRITERIOS_MEDIO + 1),
+     [], "tamanho Médio com 10 critérios (máximo 9)"),
     ("Médio sem Provas",
      lambda t: remove_secao(t, "Provas"),
      [], "no tamanho Médio, a spec leva a seção '## Provas'"),
@@ -335,6 +355,9 @@ MUTANTES_DEFINE_MEDIO = [
 MUTANTES_PROVAS = [
     ("linha esperada ausente da saída do Run", "medio",
      lambda t: troca(t, "print('t::r1_2 PASSED')", "print('t::r1_2 FAILED')"), [], {}, "não apareceu na saída de Run unit"),
+    ("linha colorida de um teste que falhou", "medio",
+     lambda t: troca(t, "print('t::r1_2 PASSED')", "print('t::r1_2 \\x1b[31mFAILED\\x1b[0m')"), [], {},
+     "a linha 't::r1_2 PASSED' não apareceu na saída de Run unit"),
     ("prova solta vermelha", "medio",
      lambda t: troca(t, *P4_VERMELHA), [], {}, "P4 (R2.1) não passou"),
     ("passeio não roda por código (estrito)", "medio",
@@ -364,6 +387,10 @@ MUTANTES_PROVAS = [
 MUTANTES_TASKS = [
     ("task mudada depois da aprovação, sem versão nova", "tasks",
      lambda t: troca(t, "Janela de atraso: evento do dia anterior até 02h", "Janela de atraso: evento do dia anterior até 03h"),
+     ["--aprovado"], "o conteúdo do plano mudou depois da aprovação"),
+    ("linha 'Jira:' fora das Histórias mudada depois da aprovação", "tasks",
+     lambda t: troca(aprova(troca(t, "## Gates\n", "**Jira:** o teste lê só o projeto DADOS\n\n## Gates\n")),
+                     "lê só o projeto DADOS", "lê todos os projetos"),
      ["--aprovado"], "o conteúdo do plano mudou depois da aprovação"),
     ("DEFINE mudado depois da aprovação, sem versão nova", "define",
      lambda t: troca(t, "DEVE manter só o de maior `atualizado_em`", "DEVE manter só o de menor `atualizado_em`"),
@@ -471,7 +498,7 @@ MUTANTES_TASKS = [
      lambda t: troca(t, "| completo | Task com integração", "| médio | Task com integração"),
      [], "nível 'médio' não existe"),
     ("task usa nível sem comando", "tasks",
-     lambda t: troca(t, "| `python3 -m pytest tests/unit tests/integracao -q -p no:cacheprovider` |", "| nenhum — sem integração neste repo |"),
+     lambda t: troca(t, "| `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/unit tests/integracao -q -p no:cacheprovider` |", "| nenhum — sem integração neste repo |"),
      [], "usa o nível 'completo', que não tem comando"),
     ("gate da task com comando no lugar do nível", "tasks",
      lambda t: troca(t, "fica para o dia seguinte | rápido |", "fica para o dia seguinte | `pytest tests/unit/test_janela.py` |"),
@@ -696,12 +723,37 @@ def main(argv=None):
     status_mudado = aprova(base["define"]).replace("| **Status** | Aprovado |", "| **Status** | Em revisão |")
     positivos.append(("o DEFINE com o Status mudado depois de aprovar (o hash não muda)",
                       roda_define(status_mudado, "--aprovado", "--estrito")))
+    # As chaves do Jira chegam depois da aprovação: gravar uma não pode invalidar o que foi aprovado
+    tasks_com_jira = troca(troca(base["tasks"], "| **Épico (Jira)** | DADOS-412 |", "| **Épico (Jira)** | DADOS-900 |"),
+                           "**Jira:** DADOS-413", "**Jira:** DADOS-901 (T1 DADOS-902, T2 DADOS-903, T3 DADOS-904)")
+    define_com_jira = troca(base["define"], "| **Jira** | DADOS-412 |", "| **Jira** | DADOS-900 |")
+    # Aprovação gravada pela 0.6.0, que punha as linhas do Jira no hash: subir os gates não a derruba
+    com_hash_antigo = lambda t: troca(t, md.hash_artefato(t), md.hash_artefato(t, com_jira=True))
+    positivos += [
+        ("o TASKS com as chaves do Jira gravadas depois de aprovar",
+         roda_tasks({**base, "tasks": tasks_com_jira}, "--aprovado", "--estrito")),
+        ("o DEFINE com a chave do Jira gravada depois de aprovar",
+         roda_define(define_com_jira, "--aprovado", "--estrito")),
+        ("o plano sobre um DEFINE com a chave do Jira gravada depois de aprovar",
+         roda_tasks({**base, "define": define_com_jira}, "--aprovado", "--estrito")),
+        ("o TASKS e o DEFINE aprovados com o hash da 0.6.0",
+         roda_tasks({**base, "tasks": com_hash_antigo(base["tasks"]), "define": com_hash_antigo(base["define"])},
+                    "--aprovado", "--estrito")),
+        (f"o DEFINE Médio com {define.MAX_CRITERIOS_MEDIO} critérios, o teto",
+         roda_define(com_criterios(medio, define.MAX_CRITERIOS_MEDIO), "--estrito")),
+        ("o DEFINE Médio acima do teto, já aprovado (só avisa)",
+         roda_define(com_criterios(medio, define.MAX_CRITERIOS_MEDIO + 1), "--aprovado")),
+    ]
     medio_exec = com_provas_exec(medio)
     tasks_exec = com_provas_exec(base["tasks"])
     arq_medio = lambda t: {"DEFINE_PEDIDOS_DIARIOS.md": t}
     arq_tasks = lambda t: {"TASKS_PEDIDOS_DIARIOS.md": t, "DEFINE_PEDIDOS_DIARIOS.md": base["define"]}
     positivos += [
         ("o gate provas no DEFINE Médio", roda_provas(arq_medio(medio_exec), "DEFINE_PEDIDOS_DIARIOS.md", [])),
+        ("o gate provas com a saída do teste colorida",
+         roda_provas(arq_medio(troca(medio_exec, "print('t::r1_1 PASSED')",
+                                     "print('t::r1_1 \\x1b[32mPASSED\\x1b[0m\\x1b[32m [ 25%]\\x1b[0m')")),
+                     "DEFINE_PEDIDOS_DIARIOS.md", [])),
         ("o gate provas só no R1.1, com a P4 vermelha",
          roda_provas(arq_medio(troca(medio_exec, *P4_VERMELHA)), "DEFINE_PEDIDOS_DIARIOS.md", ["--criterio", "R1.1"])),
         ("o gate provas no TASKS, só na T2, com a P4 vermelha",
