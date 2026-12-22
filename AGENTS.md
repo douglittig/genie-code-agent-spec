@@ -14,7 +14,8 @@ docs/                    # Referência sobre o Genie Code + estudo da fábrica a
 gates/                   # pacote sdd-gates: gates do SDD por código (no Databricks, rodado de um 2º Git Folder)
 tools/                   # notebooks que sondam o ambiente do Genie Code (shell do agente, Spark, CLI, git)
 fabrica/                 # fábrica agêntica (v3): núcleo, notebooks dos jobs, bundle, roteiro por degrau, experimentos
-.github/                 # sync semanal das skills Databricks + CI dos gates e da fábrica
+.github/                 # sync semanal das skills Databricks + CI do lint, dos gates e da fábrica
+ruff.toml                # regras do lint de Python (só erro provável, sem estilo nem formatação)
 databricks-skills.lock   # versão e lista das skills do upstream — gerado pelo sync, não editar
 THIRD_PARTY_NOTICES.md   # créditos e licenças de terceiros (AgentSpec, TLC Spec-Driven, skills Databricks)
 assets/                  # cópias locais de referência — gitignored (links no README, seção Referências)

@@ -600,7 +600,7 @@ def checa_templates(repo, template_define, verbose):
             faltas.append(f"{caminho} não encontrado")
             continue
         texto = caminho.read_text(encoding="utf-8")
-        tem_secao = lambda s: re.search(rf"^## {re.escape(s)}\b", texto, re.M)
+        tem_secao = lambda s, texto=texto: re.search(rf"^## {re.escape(s)}\b", texto, re.M)
         linhas = md.prepara(texto)
         if tipo == "define":
             faltas += [f"DEFINE sem a seção '## {s}'" for s in define.SECOES if not tem_secao(s)]

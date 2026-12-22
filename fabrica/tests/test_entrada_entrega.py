@@ -41,7 +41,7 @@ class Entrada(unittest.TestCase):
 
 def run_(estados=("SUCCESS", "SUCCESS", "SUCCESS")):
     tasks = [{"task_key": k, "run_id": i, "state": {"result_state": e}, "start_time": 1, "end_time": 2}
-             for i, (k, e) in enumerate(zip(("entrada", "triagem", "gate_contrato"), estados))]
+             for i, (k, e) in enumerate(zip(("entrada", "triagem", "gate_contrato"), estados, strict=True))]
     return {"run_id": 99, "job_id": 11, "git_source": {"git_snapshot": {"used_commit": COMMIT}}, "tasks": tasks,
             "job_parameters": [{"name": "issue_id", "value": "DADOS-12"}, {"name": "fase", "value": "triagem"}]}
 

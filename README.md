@@ -541,7 +541,7 @@ Arquivos envolvidos:
 docs/                               # Documentação de referência extraída de fontes Databricks
 gates/                              # pacote sdd-gates: gates do SDD (no Databricks, rodado de um 2º Git Folder)
 fabrica/                            # fábrica agêntica (v3): jobs, notebooks, bundle e roteiro por degrau
-.github/workflows/ e scripts/       # CI — sync das skills Databricks (upstream), testes dos gates e da fábrica
+.github/workflows/ e scripts/       # CI — sync das skills Databricks (upstream), lint, testes dos gates e da fábrica
 LICENSE-/NOTICE-databricks-agent-skills  # licença das skills upstream
 databricks-skills.lock              # Proveniência do último sync (versão + commit upstream)
 THIRD_PARTY_NOTICES.md              # créditos e licenças de terceiros (AgentSpec, Databricks)

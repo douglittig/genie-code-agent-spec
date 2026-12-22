@@ -210,7 +210,7 @@ def le_tasks(hist, criterios, niveis, rel):
                 continue
             ct, co, cc, cd, cte, cg = cols
             for row in dados:
-                cel = lambda i: row[i] if i < len(row) else ""
+                cel = lambda i, row=row: row[i] if i < len(row) else ""
                 tid = cel(ct).strip("* ")
                 if not re.fullmatch(r"T\d+", tid):
                     rel.erro(f"{hid}: task '{tid}' com ID malformado (use T1, T2…)")

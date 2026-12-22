@@ -11,7 +11,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 As skills são Markdown, sem build: quem as "compila" é o agente, lendo o `SKILL.md`. O código que roda aqui é o pacote [`gates/`](gates/) e o núcleo da fábrica, [`fabrica/fabrica_core/`](fabrica/fabrica_core/), ambos em Python puro e sem dependências, mais o validador do repo. Os notebooks de `tools/` e de `fabrica/notebooks/` só rodam no Databricks.
 
 ```bash
-# Mudou uma skill, o índice do README ou o sync. A CI NÃO roda este validador: rodar antes de todo PR
+# Todo PR: o lint (ruff, shellcheck e actionlint, com as versões fixadas no script; pede o uv) e o validador
+.github/scripts/lint.sh
 python3 .claude/skills/run-genie-code-agent-spec/driver.py validate
 python3 .claude/skills/run-genie-code-agent-spec/driver.py show sdd-define   # o que o agente carrega de uma skill
 
@@ -27,7 +28,7 @@ python3 -m unittest discover -s tests -t .
 python3 -m unittest tests.test_notebooks_e_exemplos   # nome de função do núcleo citado nos notebooks, modelos de ambiente/
 ```
 
-O [`gates.yml`](.github/workflows/gates.yml) não roda em todo PR: só quando a mudança toca `gates/`, os templates DEFINE, TASKS e DESIGN ou o próprio workflow. O [`fabrica.yml`](.github/workflows/fabrica.yml) roda quando a mudança toca `fabrica/` e reprova se `ambiente/` estiver versionado.
+O [`lint.yml`](.github/workflows/lint.yml) roda o lint e o validador em todo PR, menos no do sync: o GitHub não dispara workflow em PR aberto com o `GITHUB_TOKEN`, então nesse os dois rodam à mão. O [`gates.yml`](.github/workflows/gates.yml) não roda em todo PR: só quando a mudança toca `gates/`, os templates DEFINE, TASKS e DESIGN ou o próprio workflow. O [`fabrica.yml`](.github/workflows/fabrica.yml) roda quando a mudança toca `fabrica/` e reprova se `ambiente/` estiver versionado.
 
 ## Repository Layout
 
@@ -37,7 +38,8 @@ docs/                    # Referência sobre o Genie Code + estudo da fábrica a
 gates/                   # pacote sdd-gates: gates do SDD por código (no Databricks, rodado de um 2º Git Folder)
 tools/                   # notebooks que sondam o ambiente do Genie Code (shell do agente, Spark, CLI, git)
 fabrica/                 # fábrica agêntica (v3): núcleo, notebooks dos jobs, bundle, roteiro por degrau, experimentos
-.github/                 # sync semanal das skills Databricks + CI dos gates e da fábrica
+.github/                 # sync semanal das skills Databricks + CI do lint, dos gates e da fábrica
+ruff.toml                # regras do lint de Python (só erro provável, sem estilo nem formatação)
 databricks-skills.lock   # versão e lista das skills do upstream — gerado pelo sync, não editar
 THIRD_PARTY_NOTICES.md   # créditos e licenças de terceiros (AgentSpec, TLC Spec-Driven, skills Databricks)
 assets/                  # cópias locais de referência — gitignored (links no README, seção Referências)

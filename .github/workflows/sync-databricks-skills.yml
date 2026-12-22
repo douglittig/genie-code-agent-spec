@@ -79,11 +79,11 @@ jobs:
             --branch "${{ steps.upstream.outputs.ref }}" \
             "https://github.com/$UPSTREAM" .upstream
           # Cone mode traz também os arquivos da raiz (LICENSE, NOTICE).
-          EXTRA_PATHS=""
+          EXTRA_PATHS=()
           for map in $EXTRA_SKILLS; do
-            EXTRA_PATHS="$EXTRA_PATHS ${map%%:*}"
+            EXTRA_PATHS+=("${map%%:*}")
           done
-          git -C .upstream sparse-checkout set "$UPSTREAM_PATH" $EXTRA_PATHS
+          git -C .upstream sparse-checkout set "$UPSTREAM_PATH" "${EXTRA_PATHS[@]}"
 
       - name: Copiar skills, podar removidas e gravar o lock
         env:
