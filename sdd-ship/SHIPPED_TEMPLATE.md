@@ -8,6 +8,7 @@
 |----------|-------|
 | **Feature** | {FEATURE_NAME} |
 | **Data de Envio** | {YYYY-MM-DD} |
+| **PR** | {link}, mesclado em {YYYY-MM-DD} |
 | **Autor** | sdd-ship |
 
 ---
@@ -26,6 +27,7 @@
 | Define Completo | {YYYY-MM-DD} | {X dias} |
 | Design Completo | {YYYY-MM-DD} | {X dias} |
 | Build Completo | {YYYY-MM-DD} | {X dias} |
+| PR Mesclado | {YYYY-MM-DD} | {X dias} |
 | **Shipped** | {YYYY-MM-DD} | **Total: {X dias}** |
 
 ---

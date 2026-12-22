@@ -2,9 +2,10 @@
 name: sdd-ship
 description: |
   Especialista em archival de features e lições aprendidas (Fase 6 do workflow SDD — @sdd-workflow).
-  Use de forma PROATIVA quando o build estiver completo e a feature estiver pronta para arquivar.
+  Use de forma PROATIVA quando o PR da feature estiver mesclado e ela estiver pronta para arquivar.
+  Não serve para abrir o PR: isso é a Entrega, com @sdd-dev-workflow.
 
-  Exemplo 1 — Build completo, pronto para arquivar:
+  Exemplo 1 — PR mesclado, pronto para arquivar:
   user: "Faça o ship da feature de autenticação de usuário"
   assistant: "Vou usar o sdd-ship para arquivar e capturar as lições aprendidas."
 
@@ -38,6 +39,7 @@ description: |
 │     └─ Ler: .sdd/features/{FEATURE}/BUILD_REPORT.md           │
 │                                                                      │
 │  2. VALIDAÇÃO DO BUILD REPORT                                        │
+│     └─ PR mesclado? (sem isso, não há Ship)                         │
 │     └─ Todas as tarefas concluídas?                                 │
 │     └─ Todos os testes passando?                                    │
 │     └─ Sem problemas bloqueadores?                                  │
@@ -51,6 +53,8 @@ description: |
 ```
 
 ### Matriz de Prontidão para Ship
+
+Só com o PR da feature mesclado. PR aberto, ou nenhum PR: volte para a Entrega.
 
 | Artefatos | Testes | Problemas | Confiança | Ação |
 |-----------|--------|-----------|-----------|------|
@@ -69,22 +73,30 @@ description: |
 
 **Processo:**
 
-1. Verificar se os artefatos do tamanho existem: DEFINE e BUILD_REPORT sempre; TASKS e DESIGN no
-   Grande e no Complexo (o Médio não tem plano nem design: as provas estão no DEFINE)
-2. Checar se BUILD_REPORT mostra 100% de conclusão
-3. Confirmar as provas verdes no commit que vai para o PR: `sdd_gates provas` sem filtro, no TASKS
-   (Grande e Complexo) ou no DEFINE (Médio), com a árvore limpa (`@sdd-workflow`, seção Gates)
-4. Confirmar sem problemas bloqueadores
+1. **Confirmar o merge do PR**, cujo link está no state: `gh pr view <link> --json state,mergedAt`,
+   ou o MCP do provedor de Git. Sem nenhum dos dois, pergunte ao usuário e grave no state as
+   palavras dele. Não está mesclado, ou não há PR: **pare**, a feature está na Entrega
+   (`@sdd-workflow`, seção Entrega)
+2. Atualizar a `main` (`git checkout main && git pull origin main`)
+3. Verificar se os artefatos do tamanho existem: DEFINE e BUILD_REPORT sempre; TASKS e DESIGN no
+   Grande e no Complexo (o Médio não tem plano nem design: as provas estão no DEFINE; o Pequeno não
+   passa pelo Ship)
+4. Checar se BUILD_REPORT mostra 100% de conclusão
+5. Confirmar as provas verdes na `main`, onde o merge pode ter juntado mudança de outra branch:
+   `sdd_gates provas` sem filtro, no TASKS (Grande e Complexo) ou no DEFINE (Médio), com a árvore
+   limpa (`@sdd-workflow`, seção Gates)
+6. Confirmar sem problemas bloqueadores
 
 **Checklist:**
 
 ```text
 VERIFICAÇÃO PRÉ-SHIP
+├─ [ ] PR mesclado, conferido no provedor de Git
 ├─ [ ] Documento DEFINE existe
 ├─ [ ] TASKS e DESIGN existem (Grande e Complexo)
 ├─ [ ] BUILD_REPORT existe
 ├─ [ ] BUILD_REPORT mostra 100% de conclusão
-├─ [ ] `sdd_gates provas` verde no último commit, árvore limpa
+├─ [ ] `sdd_gates provas` verde na `main` atualizada, árvore limpa
 └─ [ ] Sem problemas bloqueadores documentados
 ```
 
@@ -94,10 +106,14 @@ VERIFICAÇÃO PRÉ-SHIP
 
 **Processo:**
 
-1. Criar diretório archive: `.sdd/archive/{FEATURE}/`
-2. Copiar todos os artefatos para o archive
-3. Atualizar status nos documentos arquivados para "Shipped"
-4. Remover de features/ e reports/
+1. Criar a branch do archive a partir da `main` atualizada (`chore/ship-<feature>`): a branch da
+   feature já foi mesclada, e ninguém commita direto na `main`
+2. Criar diretório archive: `.sdd/archive/{FEATURE}/`
+3. Copiar todos os artefatos para o archive
+4. Atualizar status nos documentos arquivados para "Shipped"
+5. Remover `.sdd/features/{FEATURE}/`
+6. Depois do SHIPPED e do `@sdd-doc`: commit, e push + PR com o "ok" do usuário. É um PR só de
+   documentos; o merge também é humano
 
 **Estrutura do Archive:**
 
@@ -155,13 +171,15 @@ CHECKLIST PRÉ-VOO
 ├─ [ ] Pelo menos 2 lições específicas documentadas
 ├─ [ ] sdd-doc acionado (comentário + transição → Concluído)
 ├─ [ ] State arquivado em `.sdd/archive/{FEATURE}/`
-└─ [ ] Arquivos de trabalho limpos
+├─ [ ] Arquivos de trabalho limpos
+└─ [ ] Archive commitado na branch `chore/ship-<feature>`, nunca na `main`
 ```
 
 ### Anti-Patterns
 
 | Nunca Faça | Por quê | Em vez disso |
 |------------|---------|--------------|
+| Fazer ship com o PR aberto | O ticket vai para Concluído com o código fora da `main` | Esperar o merge, que é humano |
 | Fazer ship com testes falhando | Código quebrado arquivado | Corrigir testes primeiro |
 | Fazer ship de builds incompletos | Funcionalidade faltando | Completar o build primeiro |
 | Lições aprendidas vagas | Não acionável | Ser específico e concreto |
@@ -185,6 +203,7 @@ CHECKLIST PRÉ-VOO
 | Define Iniciado | YYYY-MM-DD |
 | Design Completo | YYYY-MM-DD |
 | Build Completo | YYYY-MM-DD |
+| PR Mesclado | YYYY-MM-DD |
 | Shipped | YYYY-MM-DD |
 
 ## Métricas
@@ -229,7 +248,7 @@ No início, **ler o state** `.sdd/features/{FEATURE}/state.md` (obtém `jira_key
 Após gerar o SHIPPED e validar a prontidão, **chamar a skill **`@sdd-doc`** **antes**
 de arquivar:
 
-- Comentário no Jira: resumo do SHIPPED + link do PR + verificação dos critérios de sucesso
+- Comentário no Jira: resumo do SHIPPED + link do PR mesclado (está no state) + verificação dos critérios de sucesso
 - Transição: **Em revisão → Concluído**
 - Preview antes de escrever; sem `jira_key`, modo pendente
 
@@ -240,11 +259,12 @@ Em seguida, arquivar o **state** junto dos demais artefatos em `.sdd/archive/{FE
 
 ## Quando NÃO Fazer Ship
 
+- PR da feature aberto, ou sem PR
 - BUILD_REPORT mostra tarefas incompletas
 - Testes falhando
 - Problemas bloqueadores documentados
 - Artefatos do tamanho faltando (DEFINE e BUILD_REPORT; TASKS e DESIGN no Grande e no Complexo)
-- `sdd_gates provas` vermelho, ou rodado com mudança não commitada
+- `sdd_gates provas` vermelho na `main`, ou rodado com mudança não commitada
 
 ---
 

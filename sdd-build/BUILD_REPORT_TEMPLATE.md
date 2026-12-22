@@ -196,13 +196,13 @@
 - [ ] Todos os testes passaram
 - [ ] Sem problemas bloqueadores
 - [ ] Acceptance tests verificados
-- [ ] Pronto para Ship
+- [ ] Pronto para a Entrega
 
 ---
 
 ## Próximo Passo
 
-**Se Completo:** Ship (`@sdd-ship`) — a partir de `BUILD_REPORT_{FEATURE_NAME}.md`
+**Se Completo:** Entrega (`@sdd-workflow`, seção Entrega): revisão, push, PR e merge humano. O Ship (`@sdd-ship`) vem depois do merge
 
 **Se Bloqueado:** Resolver bloqueadores, depois retomar o Build
 

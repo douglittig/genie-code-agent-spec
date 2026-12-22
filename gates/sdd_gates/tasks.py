@@ -131,7 +131,7 @@ def confere_define(def_linhas, cit, rel, def_texto=None):
     elif cit != ap[1]:
         rel.erro(f"o plano foi feito sobre a v{cit} do DEFINE, mas a aprovada é a v{ap[1]}: revise o plano")
     m = md.HASH_RE.search(md.linha_da_ultima_aprovacao(def_linhas) or "")
-    if def_texto is not None and m and not md.hash_artefato(def_texto).startswith(m.group(1).lower()[:md.TAMANHO_HASH]):
+    if def_texto is not None and m and not md.hash_confere(def_texto, m.group(1)):
         rel.erro("o conteúdo do DEFINE mudou depois da aprovação (hash diferente do aprovado): a spec precisa "
                  "de versão nova e aprovação nova antes do plano")
 

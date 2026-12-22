@@ -169,6 +169,11 @@ build, lint e validação que o repo já tem, ou `nenhum — motivo`) e os grupo
 O Build roda essa linha com `--executar` antes de mudar qualquer coisa, e de novo no gate
 `provas`, no fim de cada passo: use comandos rápidos, que só leem.
 
+**No máximo 9 critérios.** O Build do Médio faz um passo por critério, e o gate reprova acima disso
+antes da aprovação. Passou: diga ao usuário que a feature é Grande (o Tamanho muda na Identificação e
+no state, e as provas vão para o TASKS) ou proponha dividir. Nunca junte dois critérios num só para
+caber.
+
 No Grande e no Complexo, apague a seção Provas do template: as provas vão no TASKS, pelo
 `@sdd-po`.
 
@@ -213,11 +218,14 @@ cd <raiz do projeto> && PYTHONPATH=<gates> python3 -m sdd_gates define docs/spec
 
 ## Passo 9 — State, Jira e fim de etapa
 
-1. Pergunte a chave do Jira (ex.: `PROJ-123`); sem chave, registre `pendente`.
+1. Pergunte a chave do Jira (ex.: `PROJ-123`); sem chave, registre `pendente`. Ela vai no state e
+   na linha **Jira** da Identificação do DEFINE, que fica fora do hash: gravar a chave não pede
+   aprovação nova.
 2. Atualize o state, criado no Passo 0: `jira_key`, URL do Confluence, etapa Define concluída,
    aprovação e a linha de saída do gate `--aprovado`.
 3. Chame `@sdd-doc` (comentário no Jira + transição para Em andamento; ele faz preview antes).
-4. Proponha o próximo passo, conforme o tamanho: `@sdd-staff-engineer` (Complexo, ou decisão de
+4. Faça o commit do DEFINE e do state na branch da feature (`docs(<feature>): spec aprovada`).
+5. Proponha o próximo passo, conforme o tamanho: `@sdd-staff-engineer` (Complexo, ou decisão de
    arquitetura), `@sdd-po` (Grande) ou `@sdd-build` (Médio, que começa rodando
    `sdd_gates define … --executar`).
 

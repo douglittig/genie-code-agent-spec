@@ -178,7 +178,7 @@ O desenvolvimento de features segue 4 fases com configurações MCP distintas po
 │   @sdd-design/build/ship: PRONTO · @sdd-dev-workflow: EM DEV    │
 │                             MCP: Jira (14)                      │
 │  Quem: Desenvolvedor                                            │
-│  Skills: @sdd-design → @sdd-build → @sdd-ship                   │
+│  Skills: @sdd-design → @sdd-build → Entrega → @sdd-ship         │
 │          + @sdd-doc documenta cada fase no Jira                 │
 │  Output: código + DESIGN/BUILD_REPORT/SHIPPED + Jira atualizado │
 └─────────────────────────────────────────────────────────────────┘
@@ -226,7 +226,7 @@ projeto/
 
 Ao final de **cada** fase, a skill `@sdd-doc` posta um comentário estruturado no ticket Jira (resumo +
 link do artefato + origem Confluence + gate) e **transiciona** o status (Define → Em andamento,
-Build → Em revisão, Ship → Concluído). A chave do ticket é capturada uma vez no Define e guardada
+Build → Em revisão, Ship → Concluído, só com o PR mesclado). A chave do ticket é capturada uma vez no Define e guardada
 no ledger `.sdd/features/{FEATURE}/state.md`. Há **preview** antes de qualquer escrita; sem chave, o
 agente entra em modo pendente e não toca o Jira.
 
@@ -312,19 +312,27 @@ ENTRADAS                                 NÓS
                                                │  gate:    lint + testes ok,    │
                                                │           sem credenciais      │
                                                └──────────────────┬─────────────┘
-                              ┌─────────────────────────────┤ paralelo
-                              ▼                             ▼
-                 @sdd-dev-workflow (commit + PR)   ┌── [6] SHIP ────────────────────┐
+                                                                  ▼
+                                               ┌── ENTREGA ─────────────────────┐
+                                               │  skill:   @sdd-dev-workflow    │ OBRIGATÓRIO
+                                               │  delega:  @sdd-code-reviewer   │
+                                               │  mcp:     Bitbucket (ou gh)    │
+                                               │  output:  push + PR, com ok    │
+                                               │  gate:    PR mesclado por uma  │
+                                               │           pessoa               │
+                                               └──────────────────┬─────────────┘
+                                                                  ▼
+                                               ┌── [6] SHIP ────────────────────┐
                                                │  skill:   @sdd-ship            │ OBRIGATÓRIO
                                                │  mcp:     Jira (14 slots)      │
-                                               │  delega:  @sdd-dev-workflow (PR)   │
-                                               │  delega:  @sdd-code-reviewer ★     │
+                                               │  input:   PR mesclado          │
                                                │  output:  SHIPPED_*.md         │
                                                │           Jira ticket fechado  │
-                                               │  gate:    acceptance tests ok  │
+                                               │  gate:    sdd_gates provas     │
+                                               │           verde na main        │
                                                └────────────────────────────────┘
 
-★ RECOMENDADO
+O tamanho Pequeno vai da spec de uma linha, no chat, direto ao BUILD, e termina na ENTREGA.
 ```
 
 ### Nós — Referência Rápida
@@ -335,8 +343,9 @@ ENTRADAS                                 NÓS
 | [2] Arquitetura | @sdd-staff-engineer | — | `docs/adr/ADR_*.md` | ADR revisado e aceito | PRONTO |
 | [3] Planejamento | @sdd-po | Jira | `docs/planning/TASKS_*.md` (matriz de testes, gates, histórias + tasks, provas) + Jira, se houver épico | gate `sdd_gates tasks` verde + plano aprovado (todo critério com task, teste e prova) | PRONTO |
 | [4] Design | @sdd-design | — | `docs/designs/DESIGN_*.md` | gate `sdd_gates tasks` verde com o DESIGN (abordagem confirmada, toda task num componente) | PRONTO |
-| [5] Build | @sdd-build | — | código + `BUILD_REPORT_*.md` | Lint + testes ok, sem credenciais | PRONTO |
-| [6] Ship | @sdd-ship | Jira | `SHIPPED_*.md` + Jira fechado | Acceptance tests ok | PRONTO |
+| [5] Build | @sdd-build | — | código + `BUILD_REPORT_*.md` | `sdd_gates provas` verde com a árvore limpa, sem credenciais | PRONTO |
+| Entrega | @sdd-dev-workflow + @sdd-code-reviewer | Bitbucket, se houver | push + PR | PR mesclado por uma pessoa | EM DESENVOLVIMENTO (regras do time) |
+| [6] Ship | @sdd-ship | Jira | `SHIPPED_*.md` + Jira fechado | PR mesclado + `sdd_gates provas` verde na `main` | PRONTO |
 | Iterate | @sdd-iterate | — | Artefato da fase atualizado | — | CROSS-CUTTING |
 | Doc | @sdd-doc | Jira | comentário + transição no ticket + `.sdd/features/*/state.md` | — | CROSS-CUTTING (fim de fase) |
 
@@ -346,10 +355,10 @@ Durante os nós [4] a [6], o orquestrador @sdd-workflow coordena com outras skil
 
 | Ação | Delegado para | Quando |
 |------|--------------|--------|
-| Criar branch git | @sdd-dev-workflow | Início do Design [4] |
+| Criar branch git | @sdd-dev-workflow | Início do Define [1]; no Pequeno, início do Build [5] |
 | Implementar cada task | @databricks-* (coluna "Constrói com" do DESIGN) | Build [5] |
-| Commit + PR | @sdd-dev-workflow | Ship [6] |
-| Code review | @sdd-code-reviewer | Ship [6] — recomendado |
+| Code review | @sdd-code-reviewer | Entrega, antes do push |
+| Push + PR | @sdd-dev-workflow | Entrega, com o ok do usuário; o merge é humano |
 
 ---
 
@@ -425,13 +434,13 @@ Cada fase do workflow SDD é uma skill autocontida (SKILL.md + template próprio
 
 | Skill | Fase | Descrição |
 |-------|------|-----------|
-| [`sdd-workflow`](sdd-workflow/) | — | Orquestrador: tamanho da feature (Pequeno → Complexo), contrato de execução, raio de ação no Databricks e fim de etapa |
+| [`sdd-workflow`](sdd-workflow/) | — | Orquestrador: tamanho da feature (Pequeno → Complexo), contrato de execução, raio de ação no Databricks, fim de etapa e Entrega (push, revisão, PR e merge humano) |
 | [`sdd-define`](sdd-define/) | 1 | Spec de dados testável: critérios EARS, rubrica de requisitos implícitos, áreas cinzentas, gate `sdd_gates define` e aprovação gravada → `docs/specs/DEFINE_*.md` |
 | [`sdd-staff-engineer`](sdd-staff-engineer/) | 2 | Revisão de spec, discussão arquitetural e geração de ADR (`docs/adr/`) |
 | [`sdd-po`](sdd-po/) | 3 | Product Owner: matriz de testes e níveis de gate a partir do repo, histórias (fatias verticais, pontos Fibonacci), tasks atômicas com teste e nível de gate, uma prova por critério, gate `sdd_gates tasks` e aprovação gravada → `docs/planning/TASKS_*.md`; cria no Jira via MCP quando há épico |
 | [`sdd-design`](sdd-design/) | 4 | Como cada task vira componente no Databricks: abordagens confirmadas pelo usuário, reaproveitamento, componentes ligados a critérios e tasks, onde cada regra roda para o teste alcançar, riscos, dado ruim, skill `@databricks-*` de cada componente e decisões → `docs/designs/DESIGN_*.md` |
-| [`sdd-build`](sdd-build/) | 5 | Implementação das tasks do plano, na ordem, delegando às skills `@databricks-*` → código + `BUILD_REPORT_*.md` |
-| [`sdd-ship`](sdd-ship/) | 6 | Archive da feature, lições aprendidas e fechamento do ticket → `SHIPPED_*.md` |
+| [`sdd-build`](sdd-build/) | 5 | Implementação das tasks do plano, na ordem (ou de uma correção pequena, só com critério e teste no chat), delegando às skills `@databricks-*` → código + `BUILD_REPORT_*.md` |
+| [`sdd-ship`](sdd-ship/) | 6 | Com o PR mesclado: archive da feature, lições aprendidas e fechamento do ticket → `SHIPPED_*.md` |
 | [`sdd-iterate`](sdd-iterate/) | cross | Mudanças mid-stream em documentos SDD com análise de cascata |
 | [`sdd-doc`](sdd-doc/) | cross | Hook de fim de fase: comentário + transição no ticket Jira via MCP |
 | [`sdd-dev-workflow`](sdd-dev-workflow/) | 4+ | Fluxo de desenvolvimento seguro: discussão → branch → código → validação → auto-review → PR → merge |

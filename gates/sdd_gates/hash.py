@@ -6,6 +6,9 @@ Rode na hora em que o usuário aprovar, e grave o valor no fim da linha:
 Com --aprovado e --executar, os gates define e tasks recalculam o hash e reprovam o
 artefato que mudou depois de aprovado sem versão nova. O hash não diz quem aprovou.
 
+O Status e as chaves do Jira (a linha da Identificação e a **Jira:** de cada história) mudam
+depois da aprovação e ficam fora do hash.
+
 Uso:
   python3 -m sdd_gates hash docs/specs/DEFINE_<FEATURE>.md
 """

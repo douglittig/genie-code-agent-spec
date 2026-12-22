@@ -177,7 +177,8 @@ para registrar as decisões no ticket Jira (ver Capacidade 4).
    - Comentário: decisões-chave do ADR + restrições vinculantes + caminho do artefato
    - Transição: **mantém Em andamento**
    - Preview antes de escrever; sem `jira_key` no state, modo pendente
-3. Informar: "ADR pronto — `docs/adr/ADR_{FEATURE}.md`. Próximo passo: `@sdd-po` para quebrar em Stories/Tasks no Jira."
+3. Fazer o commit do ADR e do state na branch da feature (`docs(<feature>): ADR aprovado`)
+4. Informar: "ADR pronto — `docs/adr/ADR_{FEATURE}.md`. Próximo passo: `@sdd-po` para quebrar em Stories/Tasks no Jira."
 
 ---
 

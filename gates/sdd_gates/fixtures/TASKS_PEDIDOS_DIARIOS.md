@@ -27,9 +27,9 @@
 
 | Nível | Quando usar | Comando |
 |-------|-------------|---------|
-| rápido | Task com teste unitário | `python3 -m pytest tests/unit -q -p no:cacheprovider` |
-| completo | Task com integração no `dev` | `python3 -m pytest tests/unit tests/integracao -q -p no:cacheprovider` |
-| build | Última task de cada história; task só de configuração | `databricks bundle validate -t dev`; `python3 -m pytest tests -q -p no:cacheprovider` |
+| rápido | Task com teste unitário | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/unit -q -p no:cacheprovider` |
+| completo | Task com integração no `dev` | `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/unit tests/integracao -q -p no:cacheprovider` |
+| build | Última task de cada história; task só de configuração | `databricks bundle validate -t dev`; `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests -q -p no:cacheprovider` |
 
 ---
 
@@ -88,7 +88,7 @@ Prova: `python3 tests/integracao/confere_horario.py --target dev --ate 06:30`
 
 ## Aprovação
 
-**Aprovado**: 2026-11-02 — v1.0 — usuário: "plano aprovado, pode criar no Jira" — sha256: c6d2c193f47c93f1
+**Aprovado**: 2026-11-02 — v1.0 — usuário: "plano aprovado, pode criar no Jira" — sha256: 37e3e2fa52cad361
 
 ## Histórico de revisões
 

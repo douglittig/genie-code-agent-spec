@@ -9,11 +9,11 @@
 | Atributo | Valor |
 |----------|-------|
 | **Feature** | {FEATURE_NAME} |
-| **Tamanho** | {Pequeno \| Médio \| Grande \| Complexo} — {motivo em uma linha} |
+| **Tamanho** | {Médio \| Grande \| Complexo} — {motivo em uma linha} |
 | **Jira Key** | {PROJ-123 \| `pendente` se não informada} |
 | **Confluence URL** | {url da página SPEC \| `n/a`} |
-| **Gates** | {caminho de `<gates>`, ex.: `/Workspace/Users/<usuário>/sdd-gates/gates`} — versão {0.3.0} |
-| **Fase Atual** | {Define \| ADR \| PO \| Design \| Build \| Ship \| Shipped} |
+| **Gates** | {caminho de `<gates>`, ex.: `/Workspace/Users/<usuário>/sdd-gates/gates`} — versão {saída de `sdd_gates --version`} |
+| **Fase Atual** | {Define \| ADR \| PO \| Design \| Build \| Entrega \| Ship \| Shipped} |
 | **Criado em** | {YYYY-MM-DD HH:MM UTC} |
 | **Atualizado em** | {YYYY-MM-DD HH:MM UTC} |
 
@@ -40,7 +40,8 @@
 | ADR | {pendente \| concluída} | `docs/adr/ADR_{FEATURE}.md` | {decisões aprovadas} | {YYYY-MM-DD} |
 | Planejamento (PO) | {pendente \| concluída} | `docs/planning/TASKS_{FEATURE}.md` | {última linha do gate `tasks --aprovado`, como saiu; + chaves criadas no Jira} | {YYYY-MM-DD} |
 | Design | {pendente \| concluída} | `docs/designs/DESIGN_{FEATURE}.md` | {última linha do gate `tasks`, rodado com o DESIGN pronto} | {YYYY-MM-DD} |
-| Build | {pendente \| concluída} | `.sdd/features/{FEATURE}/BUILD_REPORT.md` | {lint/testes ✅} | {YYYY-MM-DD} |
+| Build | {pendente \| concluída} | `.sdd/features/{FEATURE}/BUILD_REPORT.md` | {última linha do `provas` sem filtro, como saiu, e o commit em que rodou} | {YYYY-MM-DD} |
+| Entrega | {pendente \| PR aberto \| concluída} | {link do PR} | {revisão automática sem CRÍTICO nem ERRO; quem mesclou} | {data do merge} |
 | Ship | {pendente \| concluída} | `.sdd/archive/{FEATURE}/SHIPPED_{DATE}.md` | {ticket fechado} | {YYYY-MM-DD} |
 
 ---
@@ -56,6 +57,7 @@
 | Planejamento (PO) | {postado \| pendente} | (mantém Em andamento) | {YYYY-MM-DD HH:MM} |
 | Design | {postado \| pendente} | (mantém Em andamento) | {YYYY-MM-DD HH:MM} |
 | Build | {postado \| pendente} | Em andamento → Em revisão | {YYYY-MM-DD HH:MM} |
+| Entrega | {postado \| pendente} | (mantém Em revisão) | {YYYY-MM-DD HH:MM} |
 | Ship | {postado \| pendente} | Em revisão → Concluído | {YYYY-MM-DD HH:MM} |
 
 ---

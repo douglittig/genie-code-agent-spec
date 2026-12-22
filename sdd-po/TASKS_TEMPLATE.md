@@ -34,13 +34,14 @@
 
 <!-- Os três níveis, com o comando de cada um entre crases. A coluna Gate de cada task cita o
      nível, não o comando. A última task de cada história roda o build. Sem integração no repo:
-     "nenhum — motivo" no nível completo. Comando com | não cabe na tabela: use um script. -->
+     "nenhum — motivo" no nível completo. Comando com | não cabe na tabela: use um script.
+     PYTHONDONTWRITEBYTECODE=1 em todo comando de Python: o /Workspace não aceita o __pycache__. -->
 
 | Nível | Quando usar | Comando |
 |-------|-------------|---------|
-| rápido | Task com teste unitário | {`python3 -m pytest tests/unit -q -p no:cacheprovider`} |
-| completo | Task com integração no target de desenvolvimento | {`python3 -m pytest tests/unit tests/integracao -q -p no:cacheprovider` \| nenhum — motivo} |
-| build | Última task de cada história; task só de configuração | {`databricks bundle validate -t dev`; `python3 -m pytest tests -q -p no:cacheprovider`} |
+| rápido | Task com teste unitário | {`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/unit -q -p no:cacheprovider`} |
+| completo | Task com integração no target de desenvolvimento | {`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/unit tests/integracao -q -p no:cacheprovider` \| nenhum — motivo} |
+| build | Última task de cada história; task só de configuração | {`databricks bundle validate -t dev`; `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests -q -p no:cacheprovider`} |
 
 ---
 
@@ -94,7 +95,8 @@ Prova: {run unit | tests/unit/test_x.py::test_r1_1_o_que_confere PASSED}
 
 <!-- Preenchido só quando o usuário aprovar o plano, com as palavras dele e a versão aprovada:
      **Aprovado**: AAAA-MM-DD — v1.0 — usuário: "palavras do usuário" — sha256: <saída de `sdd_gates hash`>
-     Aprovar não cria versão. Gravar as chaves do Jira depois também não. -->
+     Aprovar não cria versão. Gravar as chaves do Jira depois também não: a linha do épico, na
+     Identificação, e a linha **Jira:** de cada história ficam fora do hash. -->
 
 ## Histórico de revisões
 

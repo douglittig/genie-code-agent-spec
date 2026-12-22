@@ -32,8 +32,9 @@
 | **ADR** | Decisões arquiteturais registradas e aprovadas. | {N} decisões / {M} domínios cobertos | Planejamento — `@sdd-po` |
 | **Planejamento (PO)** | Épico quebrado em {N} histórias ({P} pontos) e {M} tasks; plano aprovado. | `sdd_gates tasks TASKS_X.md: OK — 0 aviso(s)` | Design — `@sdd-design` |
 | **Design** | {N} componentes ligados às tasks do plano; decisões registradas. | `sdd_gates tasks TASKS_X.md: OK — 0 aviso(s)` (com o DESIGN) | Build — `@sdd-build` |
-| **Build** | Código implementado e verificado. | lint ✅ · {X}/{Y} testes ✅ | Ship — `@sdd-ship` |
-| **Ship** | Feature arquivada, lições capturadas, PR aberto. | Critérios de sucesso atendidos | — (Concluído) |
+| **Build** | Código implementado e verificado. | `sdd_gates provas TASKS_X.md: OK — 0 aviso(s)` | Entrega — `@sdd-dev-workflow` |
+| **Entrega** | PR aberto para revisão: {link}. | revisão automática sem CRÍTICO nem ERRO | Ship — `@sdd-ship`, depois do merge |
+| **Ship** | PR mesclado ({link}), feature arquivada, lições capturadas. | Critérios de sucesso atendidos | — (Concluído) |
 | **Iterate** | Mudança de escopo registrada na fase {fase}. | impacto cascata avaliado | (retoma a fase impactada) |
 
 ---
@@ -50,7 +51,8 @@
 | Planejamento (PO) | mantém Em andamento |
 | Design | mantém Em andamento |
 | Build | Em andamento → **Em revisão** (In Review) |
-| Ship | Em revisão → **Concluído** (Done) |
+| Entrega (PR aberto) | mantém Em revisão |
+| Ship | Em revisão → **Concluído** (Done), só com o PR mesclado |
 | Iterate | nenhuma transição |
 
 ---
