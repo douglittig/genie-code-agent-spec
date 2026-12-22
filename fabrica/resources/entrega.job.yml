@@ -14,6 +14,9 @@ resources:
       description: Job B da fábrica (degrau 1, triagem só leitura). Sem agente.
       max_concurrent_runs: 1
       timeout_seconds: 3600
+      email_notifications:
+        on_failure:
+          - ${var.aviso_email}
       tags:
         fabrica: entrega
       schedule:
@@ -25,13 +28,9 @@ resources:
             spark_version: ${var.spark_version}
             node_type_id: ${var.node_type_id}
             policy_id: ${var.policy_id}
-            num_workers: 0
+            kind: CLASSIC_PREVIEW
+            is_single_node: true
             data_security_mode: USER_ISOLATION
-            spark_conf:
-              spark.databricks.cluster.profile: singleNode
-              spark.master: local[*]
-            custom_tags:
-              ResourceClass: SingleNode
       tasks:
         - task_key: entrega
           job_cluster_key: classico

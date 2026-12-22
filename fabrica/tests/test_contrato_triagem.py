@@ -40,6 +40,13 @@ class Contrato(unittest.TestCase):
 
 
 class GateTriagem(unittest.TestCase):
+    def test_tipo_errado_e_erro_de_contrato_e_nao_quebra(self):
+        for campos in ({"ativos": [1]}, {"ativos": 5}, {"tamanho": 5}, {"criterios": [{"id": "C1", "texto": None}]}):
+            r = triagem.confere(resposta(**campos), "DADOS-12", CLASSES)
+            self.assertFalse(r["ok"])
+            self.assertIn(f"$.{next(iter(campos))}", r["erros"][0])
+            self.assertIsNone(r["triagem"])  # um campo de outro tipo derrubaria a gravação da ronda
+
     def test_valida_e_segue(self):
         r = triagem.confere(resposta(), "DADOS-12", CLASSES)
         self.assertTrue(r["ok"], r["erros"])

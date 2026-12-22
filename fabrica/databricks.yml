@@ -36,9 +36,14 @@ variables:
   entrega_pause_status:
     description: PAUSED até o Job A existir; vira UNPAUSED por PR no degrau 1, passo 1.8
     default: PAUSED
+  linha_base_pause_status:
+    description: PAUSED até o bloco `git` de variaveis.json estar preenchido; vira UNPAUSED por PR
+    default: PAUSED
   entrega_cron:
     description: horário do Job B (Quartz); alguns minutos depois de a extração do Jira terminar
     default: "0 20 8-18 ? * MON-FRI"
+  aviso_email:
+    description: quem recebe o aviso de falha dos jobs (uma lista de distribuição, não uma pessoa)
   policy_id:
     description: compute policy dos job clusters, se o workspace exigir uma (vazio = sem policy)
     default: ""
@@ -76,3 +81,6 @@ targets:
         fabrica_entrega:
           schedule:
             pause_status: ${var.entrega_pause_status}
+        fabrica_linha_base:
+          schedule:
+            pause_status: ${var.linha_base_pause_status}

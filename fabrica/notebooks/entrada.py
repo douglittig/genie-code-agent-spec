@@ -33,7 +33,7 @@ if jira.chave_valida(issue_id):
         issue, comentarios = jira.issue(http, issue_id, changelog=True), jira.comentarios(http, issue_id)
 erros = entrada.confere(issue_id, fase, issue, cfg)
 if erros:
-    raise Exception("entrada recusou o run: " + "; ".join(erros))
+    raise Exception(f"{entrada.RECUSA}: " + "; ".join(erros))
 
 texto = entrada.texto(issue, comentarios, cfg)
 dbutils.jobs.taskValues.set(key="issue_texto", value=texto)

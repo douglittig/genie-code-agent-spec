@@ -16,6 +16,7 @@ from fabrica_core import config
 FABRICA = Path(__file__).resolve().parents[1]
 NOTEBOOKS = sorted((FABRICA / "notebooks").glob("*.py")) + sorted((FABRICA / "experimentos" / "notebooks").glob("*.py"))
 EXEMPLOS = FABRICA / "exemplos" / "ambiente"
+JOBS_JSON = [FABRICA / "degraus" / "jobs" / "job_a.json", *sorted((FABRICA / "experimentos" / "jobs").glob("*.json"))]
 
 
 def _codigo(nb):
@@ -69,11 +70,14 @@ class Exemplos(unittest.TestCase):
         self.assertEqual(cfg["fases_habilitadas"], ["triagem"])
         with self.assertRaisesRegex(ValueError, "job_a.id"):  # vazio até o Job A existir
             config.job_a(cfg)
+        self.assertEqual(config.job_a_run_as(cfg), "x")
+        with self.assertRaisesRegex(ValueError, "job_a.run_as"):
+            config.job_a_run_as({"job_a": {"id": "1"}})
         import bundle_vars
         linhas = bundle_vars.exports(cfg)
         self.assertIn("export BUNDLE_VAR_sp_entrega=x", linhas)
         with self.assertRaisesRegex(ValueError, "bundle.node_type_id"):
-            bundle_vars.exports({**cfg, "bundle": {"sp_entrega": "x", "sp_deploy": "x", "grupo_operacao": "x"}})
+            bundle_vars.exports({**cfg, "bundle": {"sp_entrega": "x", "sp_deploy": "x", "grupo_operacao": "x", "aviso_email": "x"}})
         self.assertEqual(config.raiz_do_repo(self.dir / "fabrica"), self.dir.resolve())
 
     def test_placeholder_dentro_de_url_de_lista_e_em_outro_json(self):
@@ -100,12 +104,27 @@ class Compute(unittest.TestCase):
     notebook sem `job_cluster_key` roda em serverless sem avisar."""
 
     def test_tarefas_dos_json_em_job_cluster(self):
-        for arq in [FABRICA / "degraus" / "jobs" / "job_a.json", *(FABRICA / "experimentos" / "jobs").glob("*.json")]:
+        for arq in JOBS_JSON:
             job = json.loads(arq.read_text(encoding="utf-8"))
             clusters = {c["job_cluster_key"] for c in job["job_clusters"]}
             self.assertNotIn("environments", job, arq.name)
             for t in job["tasks"]:
                 self.assertIn(t.get("job_cluster_key"), clusters, f"{arq.name}: {t['task_key']}")
+
+    def test_um_modelo_de_cluster_so(self):
+        # O perfil `singleNode` no spark_conf é recusado junto com um modo de acesso; quem pede um nó
+        # só é `is_single_node`. Os cinco arquivos têm de mudar juntos.
+        modelo = {"kind": "CLASSIC_PREVIEW", "is_single_node": True, "data_security_mode": "USER_ISOLATION"}
+        for arq in JOBS_JSON:
+            for c in json.loads(arq.read_text(encoding="utf-8"))["job_clusters"]:
+                fixo = {k: v for k, v in c["new_cluster"].items() if k not in ("spark_version", "node_type_id")}
+                self.assertEqual(fixo, modelo, f"{arq.name}: {c['job_cluster_key']}")
+        for arq in (FABRICA / "resources").glob("*.job.yml"):
+            bloco = re.search(r"(?m)^          new_cluster:\n((?: {12}.*\n)+)", arq.read_text(encoding="utf-8")).group(1)
+            campos = dict(l.strip().split(": ", 1) for l in bloco.splitlines())
+            fixo = {k: json.loads(v) if v == "true" else v for k, v in campos.items()
+                    if k not in ("spark_version", "node_type_id", "policy_id")}
+            self.assertEqual(fixo, modelo, arq.name)
 
     def test_gate_do_job_a_nao_divide_cluster(self):
         job = json.loads((FABRICA / "degraus" / "jobs" / "job_a.json").read_text(encoding="utf-8"))
@@ -135,11 +154,28 @@ class Bundle(unittest.TestCase):
         modelo = json.loads((EXEMPLOS / "variaveis.json").read_text(encoding="utf-8"))["bundle"]
         self.assertEqual(set(modelo), declaradas)
 
-    def test_job_b_nasce_pausado(self):
+    def test_jobs_com_schedule_nascem_pausados(self):
         modelo = json.loads((EXEMPLOS / "variaveis.json").read_text(encoding="utf-8"))["bundle"]
-        self.assertEqual(modelo["entrega_pause_status"], "PAUSED")
         texto = (FABRICA / "databricks.yml").read_text(encoding="utf-8")
-        self.assertIn("pause_status: ${var.entrega_pause_status}", texto)
+        for arq in (FABRICA / "resources").glob("*.job.yml"):
+            job = re.search(r"(?m)^    fabrica_(\w+):$", arq.read_text(encoding="utf-8")).group(1)
+            self.assertEqual(modelo[f"{job}_pause_status"], "PAUSED")
+            self.assertRegex(texto, rf"fabrica_{job}:\n +schedule:\n +pause_status: \$\{{var\.{job}_pause_status\}}")
+
+    def test_todo_job_da_fabrica_avisa_quando_falha(self):
+        job_a = json.loads((FABRICA / "degraus" / "jobs" / "job_a.json").read_text(encoding="utf-8"))
+        self.assertTrue(job_a["email_notifications"]["on_failure"])
+        for arq in (FABRICA / "resources").glob("*.job.yml"):
+            self.assertIn("email_notifications:\n        on_failure:\n          - ${var.aviso_email}\n",
+                          arq.read_text(encoding="utf-8"), arq.name)
+
+    def test_gates_conferidos_sao_os_do_job_a(self):
+        from fabrica_core import entrega
+        job_a = json.loads((FABRICA / "degraus" / "jobs" / "job_a.json").read_text(encoding="utf-8"))
+        no_job = {t["task_key"]: t["notebook_task"]["notebook_path"] for t in job_a["tasks"]}
+        self.assertEqual(entrega.gates_esperados("triagem"), no_job)
+        for caminho in no_job.values():
+            self.assertTrue((FABRICA.parent / f"{caminho}.py").is_file(), caminho)
 
 
 class Sql(unittest.TestCase):

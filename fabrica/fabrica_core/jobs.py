@@ -1,13 +1,15 @@
 """jobs.py — leitura de runs pela Jobs API 2.2 e conferência de um run do Job A.
 
 O Job B não confia em nada que o agente alcança (D7): nem em task values, nem no
-Volume, nem na tabela de execuções. Ele lê o run pela API, confere o job, o commit
-dos gates e o estado de cada tarefa, e lê a saída de cada gate por get-output.
+Volume, nem na tabela de execuções. Ele lê o run pela API, confere o job, o commit, a
+origem e o caminho de cada gate e o estado de cada tarefa, e lê a saída de cada gate por
+get-output.
 """
 
 import json
 
 TERMINAIS = {"TERMINATED", "SKIPPED", "INTERNAL_ERROR"}
+NAO_PEDIDA = {"EXCLUDED", "DISABLED"}  # alguém rodou o job sem a tarefa: não é queda
 
 
 def runs_terminados(http, job_id, desde_ms, limite=200):
@@ -56,6 +58,39 @@ def estado(task):
     return det.get("code") or st.get("state") or s.get("life_cycle_state") or "DESCONHECIDO"
 
 
+def motivo(task):
+    """O estado e, se a API disser, por quê: 'FAILED (CLUSTER_ERROR): …'."""
+    det = (task.get("status") or {}).get("termination_details") or {}
+    texto = det.get("message") or (task.get("state") or {}).get("state_message") or ""
+    codigo = f" ({det['code']})" if det.get("code") and det["code"] != estado(task) else ""
+    return estado(task) + codigo + (f": {texto[:300]}" if texto else "")
+
+
+def tarefas(run_):
+    """{task_key: tarefa}, com a tentativa mais nova. Com retry ou *Repair run*, a mesma tarefa
+    pode vir mais de uma vez, cada uma com o seu run_id."""
+    saida = {}
+    for t in run_.get("tasks", []):
+        atual = saida.get(t.get("task_key"))
+        if atual is None or _ordem(t) >= _ordem(atual):
+            saida[t.get("task_key")] = t
+    return saida
+
+
+def _ordem(task):
+    return task.get("start_time") or 0, task.get("attempt_number") or 0
+
+
+def confere_identidade(http, job_id, run_as):
+    """Erro, ou None, se o job roda como `run_as`. É a definição atual do job: a API de runs não
+    diz com que identidade cada um rodou."""
+    quem = http.get("/api/2.2/jobs/get", {"job_id": job_id}).get("run_as_user_name")
+    if str(quem or "").lower() == run_as.lower():
+        return None
+    return (f"o Job A ({job_id}) roda como {quem or 'identidade que a API não informou'}, esperado {run_as}: "
+            "o agente alcança tudo o que o Run as alcança. Corrija o job antes de seguir")
+
+
 def commit_usado(run_):
     g = run_.get("git_source") or {}
     return (g.get("git_snapshot") or {}).get("used_commit") or g.get("git_commit")
@@ -76,21 +111,40 @@ def saida_do_gate(out):
     return (obj, None) if isinstance(obj, dict) else (None, "saída do gate não é objeto JSON")
 
 
-def confere(run_, job_id, commit, gates_esperados):
-    """Confere o que decide antes de ler as saídas. Devolve (erros, {task_key: task})."""
-    erros = []
+def confere(run_, job_id, commit, notebooks):
+    """Confere o que decide antes de ler as saídas. `notebooks` é {task_key: caminho no Git} das
+    tarefas de código fixado. Devolve (desvios, falhas, {task_key: tarefa}):
+
+    - desvio: o run não é o que a fábrica montou (outro job, outro commit, gate de outro lugar ou
+      que ninguém pediu). Para, e alguém olha;
+    - falha: a tarefa caiu (cluster, tempo, erro). O run não diz nada sobre a issue."""
+    desvios, falhas = [], []
     if str(run_.get("job_id")) != str(job_id):
-        erros.append(f"run {run_.get('run_id')} é do job {run_.get('job_id')}, esperado {job_id}")
+        desvios.append(f"run {run_.get('run_id')} é do job {run_.get('job_id')}, esperado {job_id}")
     usado = commit_usado(run_)
     if not usado:
-        erros.append("run sem commit de Git: o Job A precisa ler os gates de Git remoto fixado num commit")
+        desvios.append("run sem commit de Git: o Job A precisa ler os gates de Git remoto fixado num commit")
     elif usado != commit:
-        erros.append(f"gates do commit {usado[:12]}, esperado {commit[:12]}")
-    por_chave = {t.get("task_key"): t for t in run_.get("tasks", [])}
-    for g in gates_esperados:
-        t = por_chave.get(g)
+        desvios.append(f"gates do commit {usado[:12]}, esperado {commit[:12]}")
+    por_chave = tarefas(run_)
+    # Run cancelado na fila pode terminar sem tarefa nenhuma: é queda, não job adulterado.
+    caiu = estado(run_) not in ("SUCCESS", "SUCCESS_WITH_FAILURES", "DESCONHECIDO")
+    for chave, caminho in notebooks.items():
+        t = por_chave.get(chave)
         if t is None:
-            erros.append(f"gate esperado '{g}' não existe no run")
+            if caiu:
+                falhas.append(f"'{chave}' não rodou: o run terminou em {motivo(run_)}")
+            else:
+                desvios.append(f"gate esperado '{chave}' não existe no run")
+            continue
+        nb = t.get("notebook_task") or {}
+        # O commit é do run, mas cada tarefa pode ignorá-lo e ler um notebook do workspace.
+        if nb.get("source") == "WORKSPACE":
+            desvios.append(f"gate '{chave}' veio do workspace, não do commit fixado")
+        elif (nb.get("notebook_path") or "").removesuffix(".py") != caminho:
+            desvios.append(f"gate '{chave}' rodou {nb.get('notebook_path') or 'algo que não é notebook'}, esperado {caminho}")
+        if estado(t) in NAO_PEDIDA:
+            desvios.append(f"gate '{chave}' terminou em {estado(t)}")
         elif estado(t) != "SUCCESS":
-            erros.append(f"gate '{g}' terminou em {estado(t)}")
-    return erros, por_chave
+            falhas.append(f"'{chave}' terminou em {motivo(t)}")
+    return desvios, falhas, por_chave

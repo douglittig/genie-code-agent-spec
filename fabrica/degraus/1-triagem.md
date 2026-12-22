@@ -38,6 +38,7 @@ Só monte o Job A quando o resultado convencer quem conhece o código. **Repita 
 3. Preencha:
    - `run_as`: o `<sp_agente>`.
    - `git_source`: a URL do `<repo_fabrica>`, o provedor e o **SHA completo** do commit da `main` conferido no item 1. Use o SHA, não a branch nem a tag (D7).
+   - `email_notifications`: o mesmo endereço de `bundle.aviso_email`.
    - `job_clusters`: a máquina e a versão do runtime, as mesmas do bloco `bundle` de `variaveis.json`, nos dois clusters.
 4. Crie o job e anote o ID que a CLI devolve:
    ```bash
@@ -53,8 +54,10 @@ Só monte o Job A quando o resultado convencer quem conhece o código. **Repita 
 O commit que o Job A fixa não tem como conter o próprio SHA, nem o ID de um job que ainda não existia. Por isso o bloco `job_a` é preenchido num commit seguinte:
 
 ```json
-"job_a": {"id": "<job_id do passo 1.2>", "commit": "<SHA fixado no passo 1.2>"}
+"job_a": {"id": "<job_id do passo 1.2>", "commit": "<SHA fixado no passo 1.2>", "run_as": "<application_id_sp_agente>"}
 ```
+
+O `run_as` já vem do degrau 0. A cada ronda, o Job B confere que o Job A ainda roda com essa identidade. Se alguém a trocou, ele para antes de ler ou disparar qualquer coisa.
 
 Esse valor só o Job B lê: o run do Job A continua no commit antigo, e está certo. Abra o PR no `<repo_fabrica>` e mescle com revisão humana. O CI faz o deploy do Job B com o valor novo.
 
@@ -79,7 +82,7 @@ No Job A, pela UI:
    - `entrada` no cluster `classico` e `gate_contrato` sozinho no `classico_gate`;
    - as tarefas de notebook com a origem Git no commit fixado.
 
-Não mude as tarefas de notebook pela UI. O que vale é o JSON do passo 1.2 e o commit.
+Não mude as tarefas de notebook pela UI. O que vale é o JSON do passo 1.2 e o commit. O Job B confere: se a `entrada` ou o `gate_contrato` vier do workspace, ou de outro caminho, o run para.
 
 ## 1.5 · Permissões do Job A (Admin)
 
@@ -118,13 +121,38 @@ FROM <catalogo_dev>.fabrica.execucoes WHERE job_run_id = '<run_id>' ORDER BY eta
 Rode o Job B de novo. Ele não deve gravar nada novo, pela idempotência.
 
 **Teste o que precisa parar:**
-- Uma issue sem a label: para na `entrada`.
+- Uma issue sem a label: para na `entrada`. Em `execucoes`, a linha `entrega` sai como `parado`, com o motivo da recusa. **Se sair como `falhou`,** a API não devolveu o erro da tarefa como a documentação diz: anote e avise o framework, porque a recusa seria tratada como queda.
+- O `gate_contrato` com a origem trocada para **Workspace**, na UI: o Job B para com "veio do workspace". Volte a origem para o Git depois.
 - Um run do Job A com o `git_commit` trocado para outro SHA: o Job B para com "gates do commit…".
 - Um run do Job A só com a tarefa `entrada` (**Run now with different settings**, desmarcando as outras): o Job B para, porque o `gate_contrato` não rodou.
 
 Cópia do Job A não serve para esses testes: ela tem outro ID, e o Job B só lista os runs do `job_a.id`.
 
 **Um run com erro não segura os outros.** Se uma issue foi apagada, por exemplo, o Job B grava os demais runs e termina em vermelho com a lista do que faltou. A ronda seguinte tenta de novo, até o run sair da janela de 7 dias.
+
+### O que o Job B grava de cada run
+
+| `resultado` da etapa `entrega` | O que houve | A issue |
+|---|---|---|
+| `ok` | A triagem foi lida. `contrato_valido` diz se passou no contrato | Encerrada |
+| `parado` | A `entrada` recusou a issue, ou o run não é o que a fábrica montou (outro commit, gate de outro lugar, gate que não rodou) | Encerrada |
+| `falhou` | Uma tarefa caiu: cluster que não subiu, tempo esgotado, run cancelado | Volta para a fila, se o disparo automático estiver ligado |
+
+*Repair run* não serve aqui: ele mantém o `run_id`, e o Job B não relê um run que já processou. Dispare a issue de novo.
+
+### Quando o Job B fica vermelho
+
+Todo run vermelho manda e-mail para `bundle.aviso_email`. O motivo está no erro:
+
+| Erro | O que fazer |
+|---|---|
+| "o Job A … roda como …" | Alguém trocou o *Run as*. Pare e descubra quem, antes de voltar |
+| "gate … veio do workspace", "gates do commit …" | O Job A foi editado. Refaça os passos 1.3 e 1.4. Avisa uma vez por run |
+| "caiu 3 vezes e saiu da fila" | Resolva a causa, que está em `execucoes.erro`, e dispare a issue à mão |
+| "a última novidade nas issues tem … h" | A extração do Jira parou, ou o projeto ficou quieto. Repete a cada ronda. Se for feriado, ignore; se for comum no projeto, aumente `jira.frescor_max_horas` (72) |
+| "não deu para processar" | Falha ao ler um run. A próxima ronda tenta de novo |
+
+**Job B pausado não avisa nada.** Se você o pausou, é você que lembra de religar.
 
 ## 1.7 · A decisão do time (Time-piloto)
 
@@ -157,7 +185,7 @@ Confira na UI:
 
 ## 1.9 · Disparo automático (Admin, depois você, por PR)
 
-Dispare à mão (passo 1.6) até confiar. Aí escolha **um** dos dois caminhos.
+Dispare à mão (passo 1.6) até confiar e [ensaie a parada](#como-parar-a-fábrica). Aí escolha **um** dos dois caminhos.
 
 ### Pelo Job B (padrão, com a issue em tabela)
 
@@ -166,7 +194,9 @@ Dispare à mão (passo 1.6) até confiar. Aí escolha **um** dos dois caminhos.
 
 A cada ronda, o Job B lê as issues com a label e aplica nelas a mesma checagem da `entrada`, agora fora do alcance do agente. As que passam e nunca foram disparadas geram um run, no máximo `disparo.max_por_ronda` (5) por vez, da mais antiga para a mais nova. O resto espera a ronda seguinte. As recusadas saem na saída do run, com o motivo.
 
-**Cada issue é disparada uma vez.** Para triar de novo, use o `run-now` à mão. Na primeira ronda, todas as issues abertas que já têm a label entram: confira quantas são antes de ligar.
+**Cada issue é disparada uma vez.** Para triar de novo, use o `run-now` à mão. A exceção é o run que caiu: ele não disse nada sobre a issue, que é disparada de novo até `disparo.max_tentativas` (3). Para tirar uma issue da fila, tire a label dela.
+
+Na primeira ronda, todas as issues abertas que já têm a label entram: confira quantas são antes de ligar.
 
 ```sql
 SELECT count(*) FROM <catalogo_dev>.fabrica.issues_fabrica;
@@ -197,12 +227,26 @@ O segredo M2M do `<sp_disparo>` fica só na regra. Anote a data de rotação em 
 
 Do mais rápido para o definitivo:
 
-1. **Pause o schedule** do `fabrica-entrega` na UI. Nada novo é disparado nem gravado.
-2. **Cancele os runs** em andamento do Job A: `databricks jobs cancel-all-runs --job-id <job_a_id>`.
-3. Se usa a automação do Jira, **desligue a regra**: ela dispara sem o Job B.
-4. **Confirme por PR**, com `bundle.entrega_pause_status` em `PAUSED`. Sem isso, o próximo deploy religa o schedule que você pausou na UI.
+1. **Pause o schedule** do `fabrica-entrega`. Nada novo é disparado nem gravado. Use os mesmos horário e fuso de `variaveis.json`, porque o comando regrava o schedule inteiro:
+   ```bash
+   databricks jobs update <job_b_id> --json '{"new_settings": {"schedule": {"quartz_cron_expression": "<entrega_cron>", "timezone_id": "<timezone>", "pause_status": "PAUSED"}}}'
+   ```
+   Na UI, job criado por bundle é [só leitura](https://docs.databricks.com/aws/en/jobs/monitor#view-dabs-jobs): é preciso clicar em **Disconnect from source** antes de pausar. O próximo deploy religa o job ao bundle.
+2. **Esvazie a fila** do Job A. O comando do item 3 não a cancela. **Nunca rode este sem o `--job-id`:** ele cancelaria a fila do workspace inteiro.
+   ```bash
+   databricks jobs cancel-all-runs --job-id <job_a_id> --all-queued-runs
+   ```
+3. **Cancele os runs em andamento:**
+   ```bash
+   databricks jobs cancel-all-runs --job-id <job_a_id>
+   ```
+   Confira que não sobrou nenhum: `databricks jobs list-runs --job-id <job_a_id> --active-only`.
+4. Se usa a automação do Jira, **desligue a regra**: ela dispara sem o Job B.
+5. **Confirme por PR**, com `bundle.entrega_pause_status` em `PAUSED`. Sem isso, o próximo deploy religa o schedule que você pausou.
 
-Quem opera precisa saber fazer isto antes do primeiro disparo automático. Pausar pela UI pede `CAN_MANAGE` no `fabrica-entrega`, que só o SP do CI e os admins do workspace têm: combine com um admin e anote o nome em `ambiente/decisoes.md`.
+**Ao religar,** os runs cancelados contam como queda: o Job B dispara essas issues de novo, até o limite de tentativas. Se a pausa passou de 7 dias, rode o `fabrica-entrega` uma vez à mão com `janela_dias` maior que ela, antes do schedule. Sem isso, o que terminou antes da janela não é lido.
+
+**Ensaie antes do primeiro disparo automático** (passo 1.9), com alguém que não montou a fábrica. Pausar pede `CAN_MANAGE` no `fabrica-entrega`, que só o SP do CI e os admins do workspace têm: combine com um admin e anote o nome em `ambiente/decisoes.md`.
 
 ## Aceite (proposto)
 
@@ -216,8 +260,8 @@ Quem opera precisa saber fazer isto antes do primeiro disparo automático. Pausa
 - [ ] A fábrica foi parada e religada uma vez, de propósito, pelo roteiro acima.
 
 ```sql
-SELECT count(*) AS triagens, sum(CASE WHEN contrato_valido THEN 1 ELSE 0 END) AS json_valido,
-       sum(CASE WHEN resultado = 'parado' THEN 1 ELSE 0 END) AS parados
+SELECT count_if(resultado = 'ok') AS triagens, count_if(contrato_valido) AS json_valido,
+       count_if(resultado = 'parado') AS parados, count_if(resultado = 'falhou') AS cairam
 FROM <catalogo_dev>.fabrica.execucoes WHERE etapa = 'entrega' AND fase = 'triagem';
 
 SELECT count(*) AS comparadas, count_if(bateu_sinal) AS sinal_igual, count_if(bateu_tamanho) AS tamanho_igual

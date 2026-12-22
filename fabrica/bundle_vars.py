@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fabrica_core import config  # noqa: E402
 
-OBRIGATORIAS = ("sp_entrega", "sp_deploy", "grupo_operacao", "node_type_id")
+OBRIGATORIAS = ("sp_entrega", "sp_deploy", "grupo_operacao", "aviso_email", "node_type_id")
 
 
 def exports(cfg):
