@@ -1,8 +1,9 @@
 import json
 import unittest
+from datetime import datetime, timedelta, timezone
 
 from tests import base  # noqa: F401
-from fabrica_core import execucoes, git_api, jobs, linha_base
+from fabrica_core import execucoes, git_api, jobs, linha_base, tempo
 from fabrica_core.http import HttpFalso
 
 COMMIT = "a" * 40
@@ -99,29 +100,81 @@ class Execucoes(unittest.TestCase):
         self.assertNotIn("t.resultado =", sql)
 
 
+def pr(n, titulo="", criado="2026-10-01T12:00:00Z", mesclado="2026-10-05T12:00:00Z", branch="x"):
+    return {"id": str(n), "titulo": titulo, "branch": branch, "estado": "mesclado" if mesclado else "recusado",
+            "criado": criado, "mesclado": mesclado}
+
+
+def issue(chave, criada, em_construcao=None):
+    mudancas = [{"created": em_construcao, "items": [{"field": "status", "toString": "Em andamento"}]}] if em_construcao else []
+    return {"key": chave, "fields": {"created": criada}, "changelog": {"total": len(mudancas), "histories": mudancas}}
+
+
+def calcula(issues, prs, mesclados=None, aprov=None):
+    return linha_base.calcula(issues, prs, prs if mesclados is None else mesclados, aprov or {}, ["Em andamento"], "DADOS")
+
+
 class LinhaBase(unittest.TestCase):
     def test_calcula(self):
-        issues = [{"key": "DADOS-1", "fields": {"created": "2026-10-01T09:00:00.000-0300"},
-                   "changelog": {"histories": [{"created": "2026-10-02T09:00:00.000-0300",
-                                                "items": [{"field": "status", "toString": "Em andamento"}]}]}}]
-        prs = [{"id": "10", "titulo": "DADOS-1 corrige filtro", "branch": "fix/x", "estado": "mesclado",
-                "criado": "2026-10-03T12:00:00Z", "mesclado": "2026-10-05T12:00:00Z"},
-               {"id": "11", "titulo": "ajuste sem chave", "branch": "chore/y", "estado": "mesclado",
-                "criado": "2026-10-03T12:00:00Z", "mesclado": "2026-10-04T12:00:00Z"}]
+        issues = [issue("DADOS-1", "2026-10-01T09:00:00.000-0300", "2026-10-02T09:00:00.000-0300")]
+        prs = [pr(10, "DADOS-1 corrige filtro", "2026-10-03T12:00:00Z"), pr(11, "ajuste sem chave", "2026-10-03T12:00:00Z")]
         aprov = {"10": [{"quando": "2026-10-04T12:00:00Z"}, {"quando": "2026-10-06T12:00:00Z"}]}
-        linhas, resumo = linha_base.calcula(issues, prs, aprov, ["Em andamento"])
+        linhas, resumo = calcula(issues, prs, aprov=aprov)
         por = {(l["item_id"], l["etapa"]): l["horas_espera"] for l in linhas}
         self.assertEqual(por[("DADOS-1", "plan")], 24.0)
         self.assertEqual(por[("DADOS-1", "build")], 24.0)
         self.assertEqual(por[("DADOS-1", "ponta_a_ponta")], 96.0)
         self.assertEqual(por[("10", "review")], 24.0)  # a aprovação depois do merge não conta
         self.assertEqual(resumo["fracao_pr_sem_chave"], 0.5)
+        self.assertEqual(linha_base.por_etapa(linhas)["ponta_a_ponta_mediana_dias"], 4.0)
+        self.assertEqual(linha_base.por_etapa(linhas)["review_itens"], 2)
+        self.assertIsNone(linha_base.por_etapa([])["plan_mediana_dias"])
+
+    def test_a_janela_e_a_do_merge(self):
+        # O 2 foi mesclado antes e voltou na lista por causa de um comentário; o 3 foi recusado.
+        prs = [pr(1, mesclado="2026-10-01T00:30:00-03:00"), pr(2, mesclado="2026-09-30T12:00:00Z"), pr(3, mesclado=None)]
+        self.assertEqual([p["id"] for p in linha_base.mesclados_desde(prs, "2026-10-01T00:00:00+00:00")], ["1"])
+
+    def test_primeiro_pr_pode_ser_de_antes_da_janela(self):
+        i = issue("DADOS-1", "2026-06-01T12:00:00Z", "2026-06-02T12:00:00Z")
+        antigo = pr(1, "DADOS-1 parte 1", "2026-06-03T12:00:00Z", "2026-06-04T12:00:00Z")
+        recusado = pr(2, "DADOS-1 tentativa", "2026-06-02T18:00:00Z", None)
+        novo = pr(3, "DADOS-1 parte 2", "2026-10-01T12:00:00Z")
+        linhas, _ = calcula([i], [antigo, recusado, novo], [novo])
+        por = {l["etapa"]: l["horas_espera"] for l in linhas}
+        self.assertEqual(por["build"], 6.0)
+        self.assertEqual([l["item_id"] for l in linhas if l["etapa"] == "review"], ["3"])
+
+    def test_issue_que_demora_mais_que_a_janela_aparece(self):
+        # Uma issue por dia, durante um ano; a cada três, uma leva 120 dias, e as outras, 10. Partir
+        # das criadas nos últimos 90 dias nunca mostraria as lentas: a mediana e o p85 dariam 10.
+        inicio = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        issues, prs = {}, []
+        for n in range(1, 366):
+            criada = inicio + timedelta(days=n)
+            merge = criada + timedelta(days=120 if n % 3 == 0 else 10)
+            issues[f"DADOS-{n}"] = issue(f"DADOS-{n}", criada.isoformat())
+            prs.append(pr(n, f"DADOS-{n}", (merge - timedelta(days=1)).isoformat(), merge.isoformat()))
+        agora = inicio + timedelta(days=366)
+        prs = [p for p in prs if tempo.data(p["mesclado"]) <= agora]
+        janela = linha_base.mesclados_desde(prs, (agora - timedelta(days=90)).isoformat())
+        chaves = linha_base.chaves(janela, "DADOS")
+        linhas, resumo = calcula([issues[c] for c in chaves], prs, janela)
+        medido = linha_base.por_etapa(linhas)
+        self.assertEqual((resumo["issues"], resumo["issues_nao_achadas"]), (resumo["prs_mesclados"], 0))
+        self.assertEqual((medido["ponta_a_ponta_mediana_dias"], medido["ponta_a_ponta_p85_dias"]), (10.0, 120.0))
+
+    def test_o_que_falta_aparece_no_resumo(self):
+        cortada = issue("DADOS-1", "2026-10-01T09:00:00Z")
+        cortada["changelog"]["total"] = 150
+        resumo = calcula([cortada], [pr(1, "DADOS-1 e DADOS-2")])[1]
+        self.assertEqual((resumo["issues"], resumo["issues_nao_achadas"], resumo["issues_com_historico_cortado"]), (1, 1, 1))
+        self.assertIsNone(calcula([], [])[1]["fracao_reverts"])
 
     def test_reverts(self):
-        def pr(titulo, branch="x"):
-            return {"id": titulo, "titulo": titulo, "branch": branch, "estado": "mesclado"}
-        prs = [pr('Revert "AB-1 corrige"'), pr("volta atrás", "revert-12-fix/x"), pr("reverte o filtro"), pr("Reverted index scan")]
-        resumo = linha_base.calcula([], prs, {}, [])[1]
+        prs = [pr(1, 'Revert "AB-1 corrige"'), pr(2, "volta atrás", branch="revert-12-fix/x"), pr(3, "reverte o filtro"),
+               pr(4, "Reverted index scan")]
+        resumo = calcula([], prs)[1]
         self.assertEqual((resumo["reverts"], resumo["fracao_reverts"]), (2, 0.5))
 
     def test_mediana_p85(self):
@@ -130,6 +183,13 @@ class LinhaBase(unittest.TestCase):
 
 
 class Git(unittest.TestCase):
+    def test_chave_so_do_projeto(self):
+        def chaves(titulo, branch=""):
+            return git_api.chaves_de_issue({"titulo": titulo, "branch": branch}, "DADOS")
+        self.assertEqual(chaves("trata UTF-8 e ISO-8601"), [])
+        self.assertEqual(chaves("DADOS-12 corrige", "fix/dados-13-filtro"), ["DADOS-12", "DADOS-13"])
+        self.assertEqual(chaves("MAISDADOS-1 e XDADOS-2", "feature_dados-7_x"), ["DADOS-7"])
+
     def test_github_para_no_corte(self):
         pagina = [{"number": 1, "title": "AB-1 corrige", "head": {"ref": "x"}, "user": {"login": "u"}, "updated_at": "2026-10-05",
                    "merged_at": "2026-10-05", "created_at": "2026-10-01", "base": {"ref": "main"}},
@@ -137,7 +197,24 @@ class Git(unittest.TestCase):
         http = HttpFalso({("GET", "/repos/o/r/pulls"): pagina})
         prs = git_api.GitHub(http, "o", "r").prs_fechados("2026-09-01")
         self.assertEqual([p["id"] for p in prs], ["1"])
-        self.assertEqual(git_api.chaves_de_issue(prs[0]), ["AB-1"])
+        self.assertEqual(git_api.chaves_de_issue(prs[0], "AB"), ["AB-1"])
+
+    def test_bitbucket_usa_a_hora_do_merge(self):
+        def lista(p, c):
+            self.assertEqual((p["fields"], p["q"]), ("+values.closed_on", "closed_on >= 2026-09-01"))
+            return {"values": [{"id": 5, "title": "AB-1", "state": "MERGED", "created_on": "2026-10-01",
+                                "closed_on": "2026-10-05", "updated_on": "2026-12-01"}]}
+        repo = git_api.BitbucketCloud(HttpFalso({("GET", "/2.0/repositories/w/r/pullrequests"): lista}), "w", "r")
+        self.assertEqual(repo.prs_fechados("2026-09-01")[0]["mesclado"], "2026-10-05")
+        sem = HttpFalso({("GET", "/2.0/repositories/w/r/pullrequests"): {"values": [{"id": 5, "state": "MERGED"}]}})
+        with self.assertRaisesRegex(ValueError, "closed_on"):
+            git_api.BitbucketCloud(sem, "w", "r").prs_fechados("2026-09-01")
+
+    def test_pr_demais_e_erro_e_nao_corte(self):
+        cheia = [{"number": n, "updated_at": "2026-10-05"} for n in range(100)]
+        http = HttpFalso({("GET", "/repos/o/r/pulls"): cheia})
+        with self.assertRaisesRegex(ValueError, "diminua a janela"):
+            git_api.GitHub(http, "o", "r").prs_fechados("2026-09-01")
 
     def test_bitbucket_aprovacoes_paginadas(self):
         p1 = {"values": [{"approval": {"user": {"nickname": "ana"}, "date": "2026-10-04"}}, {"update": {}}],

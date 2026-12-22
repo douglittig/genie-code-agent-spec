@@ -2,13 +2,13 @@ import json
 import unittest
 
 from tests import base  # noqa: F401
-from fabrica_core import contrato, triagem
+from fabrica_core import contrato, prompts, triagem
 
 CLASSES = {"critica": {"ativos": ["prod.financeiro.*"]}}
 
 
 def resposta(**campos):
-    obj = {"issue_id": "DADOS-12", "sinal": "sinal", "tamanho": "S", "diagnostico": "o filtro de vendas.pedidos inclui status cancelado",
+    obj = {"issue_id": "DADOS-12", "versao_prompt": "0.3.0-1a2b3c4d", "sinal": "sinal", "tamanho": "S", "diagnostico": "o filtro de vendas.pedidos inclui status cancelado",
            "confianca": "alta", "ativos": ["dev.vendas.pedidos"],
            "criterios": [{"id": "C1", "texto": "QUANDO o status for cancelado, o sistema DEVE excluir o pedido"}]}
     obj.update(campos)
@@ -56,6 +56,22 @@ class GateTriagem(unittest.TestCase):
         r = triagem.confere(resposta(issue_id="DADOS-13"), "DADOS-12", CLASSES)
         self.assertFalse(r["ok"])
         self.assertIn("diferente do parâmetro", r["erros"][0])
+
+    def test_resposta_de_outro_prompt(self):
+        # Campo da UI com um prompt velho colado: o gate conferiria a resposta com outro schema.
+        esperado = prompts.identidade("triagem")
+        r = triagem.confere(resposta(), "DADOS-12", CLASSES, esperado)
+        self.assertFalse(r["ok"] or r["segue"])
+        self.assertIn("0.3.0-1a2b3c4d", r["erros"][0])
+        self.assertIn(prompts.CAMPO_NA_UI, r["erros"][0])
+        r = triagem.confere(resposta(versao_prompt=esperado), "DADOS-12", CLASSES, esperado)
+        self.assertEqual((r["ok"], r["versao_prompt"]), (True, esperado))
+        sem = json.loads(resposta())
+        del sem["versao_prompt"]
+        self.assertIn("falta o campo 'versao_prompt'", triagem.confere(json.dumps(sem), "DADOS-12", CLASSES, esperado)["erros"][0])
+
+    def test_resposta_que_nao_se_le_guarda_a_versao_do_commit(self):
+        self.assertEqual(triagem.confere("Aqui está:", "DADOS-12", CLASSES, "0.3.0-x")["versao_prompt"], "0.3.0-x")
 
     def test_s_sem_criterio_e_criterio_sem_deve(self):
         self.assertIn("precisa de 1 a 3", " ".join(triagem.confere(resposta(criterios=[]), "DADOS-12", CLASSES)["erros"]))

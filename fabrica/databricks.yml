@@ -24,6 +24,8 @@ sync:
   exclude:
     - tests
     - experimentos
+    # Texto de issue e gabarito: nenhum job do bundle usa, e a pasta do deploy tem mais leitores.
+    - ../ambiente/evals/**
     - exemplos
 
 variables:

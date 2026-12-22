@@ -23,15 +23,16 @@ Código da fábrica descrita no [handoff](../docs/fabrica-agentica/handoff-genie
 ```
 fabrica/
 ├── fabrica_core/        # núcleo em Python puro (só biblioteca padrão): contrato, sanitização,
-│                        # issue por tabela, Jira, Git, Jobs API, triagem, entrada, entrega,
-│                        # disparo, linha de base
+│                        # issue por tabela, Jira, Git, Jobs API, prompts, triagem, entrada,
+│                        # entrega, disparo, linha de base, evals
 ├── notebooks/           # notebooks do Job A (entrada, gate_contrato), do Job B (entrega) e da linha de base
 ├── schemas/             # contratos JSON das saídas do agente (triagem.json)
-├── prompts/             # prompts das tarefas Genie Code, versionados, colados na UI (D9)
+├── prompts/             # prompts das tarefas Genie Code; a `entrada` os monta a partir do commit (D9)
 ├── degraus/             # roteiro de implantação, passo a passo, com SQL e o JSON do Job A
-├── experimentos/        # E1–E14: roteiro, notebooks, jobs de teste e consulta de custo
+├── experimentos/        # E1–E15: roteiro, notebooks, jobs de teste e consulta de custo
 ├── exemplos/            # modelo de ambiente/ e do CI do clone
 ├── resources/           # jobs do bundle (Job B e linha de base); o Job A fica fora, só UI
+├── avalia.py            # nota da triagem contra a decisão das pessoas, na sua máquina
 ├── databricks.yml       # bundle: targets dev e fabrica
 ├── bundle_vars.py       # exporta BUNDLE_VAR_* de ambiente/variaveis.json
 └── tests/               # unittest, com respostas de API gravadas
@@ -40,6 +41,7 @@ fabrica/
 ## Como o código chega ao job
 
 - **Job A**, com Run as `<sp_agente>`: lê os notebooks por **Git remoto, fixado num SHA** do clone privado. O agente roda com o mesmo acesso do job e não consegue mudar esse commit (D7). Cada notebook põe `fabrica/` no `sys.path` (`notebooks/_caminho.py`) e importa o `fabrica_core`.
+- **Prompt:** vem do mesmo commit. A `entrada` o monta com a issue e o schema e grava num task value; na UI fica só `{{tasks.entrada.values.prompt}}`. A resposta traz a versão do prompt, com hash, e o gate recusa a de outro commit.
 - **Job B e linha de base**, com Run as `<sp_entrega>`: sobem pelo **bundle**, que leva `fabrica/` e `ambiente/` juntos (`sync.paths`). O target `fabrica` só recebe deploy do CI, a partir da `main` do clone.
 - **Decisão em duas pontas:** o gate do Job A decide e sai com JSON. O Job B confere o job, o *Run as*, o commit e de onde veio cada gate, lê essa saída pela Jobs API e **refaz a checagem** antes de gravar.
 - **Quando algo dá errado:** run adulterado para e avisa; tarefa que caiu volta para a fila, com limite; extração parada deixa o Job B vermelho. Os avisos vão para `bundle.aviso_email` (degrau 1, "Quando o Job B fica vermelho").
@@ -54,7 +56,7 @@ uv run --no-project --python 3.10 python -m unittest discover -s tests -t .   # 
 
 Os testes não precisam de workspace, e cobrem três frentes:
 - **o núcleo:** contra respostas gravadas de Jira, Git e Jobs API, e linhas de tabela como o Spark as devolve;
-- **os notebooks:** se cada `modulo.funcao` do núcleo chamada neles existe;
+- **os notebooks:** se cada `modulo.funcao` do núcleo chamada neles existe; a `entrada`, o `gate_contrato` e a linha de base rodam inteiros, com Spark e `dbutils` de mentira;
 - **os modelos de `ambiente/`:** se carregam depois de preenchidos.
 
 A CI do framework ([`fabrica.yml`](../.github/workflows/fabrica.yml)) roda os testes em Python 3.10 e 3.12 e reprova se `ambiente/` estiver versionado. Essa última checagem só vale no framework: no clone, `ambiente/` é versionado de propósito.
@@ -67,3 +69,4 @@ A CI do framework ([`fabrica.yml`](../.github/workflows/fabrica.yml)) roda os te
 - **As colunas da view `issues` também são um contrato.** Mudou `fabrica_core/issues_tabela.py`: mude `degraus/sql/0_issues.sql` junto (um teste confere os nomes) e avise quem adota, que tem a view adaptada.
 - **O cluster é um modelo só, em cinco arquivos** (`job_a.json`, os dois jobs de teste e os dois de `resources/`). Mudou um, mude todos: um teste compara.
 - **Schema e gate são um contrato.** Mudou `schemas/triagem.json`: mude `fabrica_core/triagem.py`, o prompt e os testes juntos.
+- **Mudou o prompt ou o schema da triagem: rode a nota de novo** (`avalia.py nota`, degrau 1, passo 1.0), no clone. A régua é fechada com o dono antes do primeiro resultado, nunca depois.

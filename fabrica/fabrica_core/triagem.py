@@ -2,6 +2,7 @@
 
 Além do schema, confere o que o schema não expressa:
   - `issue_id` igual ao do parâmetro do job (o agente não troca de issue);
+  - `versao_prompt` igual à do commit do gate (o agente recebeu o prompt e o schema deste commit);
   - S com sinal precisa de 1 a 3 critérios, cada um com DEVE (formato EARS do SDD);
   - IDs de critério sem repetição;
   - nada na resposta com cara de token ou chave: ela vai para tabela e, se ligado, para o Jira;
@@ -12,16 +13,18 @@ Além do schema, confere o que o schema não expressa:
 import json
 import re
 
-from . import contrato, risco, sanitiza
+from . import contrato, prompts, risco, sanitiza
 
-VERSAO = "0.2.1"
+VERSAO = "0.3.0"
 DEVE_RE = re.compile(r"\bDEVE\b|\bSHALL\b")
 LIMITE_RESPOSTA = 4000
 
 
-def confere(resposta, issue_id, classes):
+def confere(resposta, issue_id, classes, versao_prompt=None):
+    """`versao_prompt` é a `prompts.identidade` esperada; None não confere (avaliação de rodada antiga)."""
     resultado = {"gate": "gate_contrato", "versao": VERSAO, "issue_id": issue_id, "ok": False, "segue": False,
-                 "erros": [], "avisos": [], "triagem": None, "tamanho_resposta": len(resposta or "")}
+                 "erros": [], "avisos": [], "triagem": None, "tamanho_resposta": len(resposta or ""),
+                 "versao_prompt": versao_prompt}
     obj, erros = contrato.le_resposta(resposta)
     # O JSON lido também: um \\u0041 na resposta esconderia o token de quem só olha o texto cru.
     achados = sanitiza.segredos((resposta or "") + "\n" + json.dumps(obj, ensure_ascii=False))
@@ -43,6 +46,10 @@ def confere(resposta, issue_id, classes):
         return resultado
     if obj.get("issue_id") != issue_id:
         erros.append(f"issue_id da resposta ({obj.get('issue_id')}) diferente do parâmetro do job ({issue_id})")
+    resultado["versao_prompt"] = versao_prompt or obj["versao_prompt"]
+    if obj["versao_prompt"] != resultado["versao_prompt"]:
+        erros.append(f"a resposta é do prompt {obj['versao_prompt']}, e o deste commit é {versao_prompt}: o campo Prompt "
+                     f"da tarefa precisa ter só {prompts.CAMPO_NA_UI}")
     crits = obj.get("criterios") or []
     ids = [c["id"] for c in crits]
     if len(ids) != len(set(ids)):

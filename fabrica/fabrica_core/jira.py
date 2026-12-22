@@ -1,4 +1,4 @@
-"""jira.py — leitura de issue, comentário e busca por JQL no Jira Cloud (API REST v3).
+"""jira.py — leitura de issue e de comentário no Jira Cloud (API REST v3).
 
 Só é chamado com `jira.fonte` = "api" ou `jira.comenta` = true. No padrão, a issue vem de tabela
 (`issues_tabela`) e a fábrica não tem token do Jira. O agente nunca usa estas funções (D3): quem
@@ -9,7 +9,7 @@ lê é a tarefa de entrada, com token só leitura, e quem comenta é o Job B, co
 import re
 
 from . import sanitiza, tempo
-from .http import Http
+from .http import ErroHttp, Http
 
 CHAVE_RE = re.compile(r"^[A-Z][A-Z0-9]+-[0-9]+$")
 CAMPOS = "summary,description,labels,status,created,creator,issuetype,resolutiondate"
@@ -48,6 +48,26 @@ def issue(http, chave, changelog=False):
     return http.get(f"/rest/api/3/issue/{chave}", params)
 
 
+def por_chaves(http, chaves):
+    """As issues dessas chaves, com changelog, uma a uma: na JQL, uma chave que não existe derruba a
+    busca inteira. A que não existe mais fica de fora. A que mudou de projeto volta com a chave que
+    o PR cita."""
+    saida = []
+    for chave in chaves:
+        try:
+            saida.append({**issue(http, chave, changelog=True), "key": chave})
+        except ErroHttp as e:
+            if e.status != 404:
+                raise
+    return saida
+
+
+def historico_cortado(issue_):
+    """A issue tem mais mudanças do que as que vieram: a 1ª entrada num status pode estar faltando."""
+    log = issue_.get("changelog") or {}
+    return "histories" not in log or log.get("total", 0) > len(log["histories"])
+
+
 def comentarios(http, chave):
     """Lista de {id, autor, conta, texto, criado}, do mais antigo para o mais novo."""
     saida, inicio = [], 0
@@ -67,23 +87,6 @@ def comenta(http, chave, texto_):
     paragrafos = [{"type": "paragraph", "content": [{"type": "text", "text": linha}]} if linha else {"type": "paragraph"}
                   for linha in texto_.split("\n")]
     return http.post(f"/rest/api/3/issue/{chave}/comment", {"body": {"type": "doc", "version": 1, "content": paragrafos}})
-
-
-def busca(http, jql, campos=CAMPOS, changelog=False, limite=5000):
-    """Issues da JQL, paginando pelo nextPageToken do /search/jql."""
-    saida, token = [], None
-    while len(saida) < limite:
-        corpo = {"jql": jql, "fields": campos.split(","), "maxResults": 100}
-        if changelog:
-            corpo["expand"] = "changelog"
-        if token:
-            corpo["nextPageToken"] = token
-        r = http.post("/rest/api/3/search/jql", corpo)
-        saida += r.get("issues", [])
-        token = r.get("nextPageToken")
-        if not token or r.get("isLast"):
-            break
-    return saida[:limite]
 
 
 def transicoes_de_status(issue_):

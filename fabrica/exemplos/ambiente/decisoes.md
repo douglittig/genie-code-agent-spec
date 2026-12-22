@@ -24,12 +24,30 @@ aceitos. Uma linha por decisão, com data, quem decidiu e a evidência.
 | Review | | | | |
 | Ponta a ponta (issue criada → PR mesclado) | | | | |
 
+- Itens que cada mediana resume (`…_itens`, na saída do run):
 - Fração de PR sem chave de issue (fica fora da conta):
 - Fração de PR que é revert (`fracao_reverts`; só conta o feito pelo botão do provedor de Git):
 - Etapa que mais espera e dono dela:
 - Meta de velocidade (alvo da mediana, escrito depois da linha de base):
 - Meta de qualidade (merge sem arrependimento em 30 dias):
 - Ordem dos degraus (D12):
+
+## Régua da triagem (degrau 1)
+
+Os cortes ficam em `evals/triagem/regua.json`, fechados **antes** do primeiro resultado. Aqui, o que saiu.
+
+| Medida | À mão (passo 1.0) | Em sombra (aceite) |
+|---|---|---|
+| Rodada e `versao_prompt` | | |
+| Acordo entre as duas pessoas, em `sinal` e em `tamanho` | | não se aplica |
+| Acordo do agente em `sinal`, e o de quem chuta a classe mais comum | | |
+| Sinal chamado de ruído (issues) | | |
+| Acordo em `tamanho`, com folga de 1 nível | | |
+| Repetição: casos que mudaram de `sinal` | | |
+| Custo por triagem (E4) | | |
+
+- Teto de custo por triagem, definido pelo dono:
+- Divergências e o que cada uma ensinou:
 
 ## Decisões
 

@@ -57,7 +57,7 @@ class Exemplos(unittest.TestCase):
         shutil.rmtree(self.dir)
 
     def test_jsons_validos(self):
-        for f in EXEMPLOS.glob("*.json"):
+        for f in EXEMPLOS.rglob("*.json"):
             json.loads(f.read_text(encoding="utf-8"))
 
     def test_placeholder_recusado_e_preenchido_carrega(self):
@@ -146,6 +146,15 @@ class Bundle(unittest.TestCase):
     def test_ambiente_entra_apesar_do_gitignore(self):
         texto = (FABRICA / "databricks.yml").read_text(encoding="utf-8")
         self.assertRegex(texto, r"(?m)^  include:\n    - \.\./ambiente/\*\*$")
+
+    def test_texto_de_issue_nao_vai_no_deploy(self):
+        texto = (FABRICA / "databricks.yml").read_text(encoding="utf-8")
+        self.assertRegex(texto, r"(?m)^    - \.\./ambiente/evals/\*\*$")
+        self.assertGreater(texto.index("../ambiente/evals/**"), texto.index("\n  exclude:"))
+
+    def test_versao_do_prompt_nao_e_declarada_a_mao(self):
+        # Sai do commit, no gate. Um parâmetro com o número velho faria a linha de execucoes mentir.
+        self.assertNotIn("versao_prompt", (FABRICA / "degraus" / "jobs" / "job_a.json").read_text(encoding="utf-8"))
 
     def test_variaveis_do_modelo_existem_no_bundle(self):
         texto = (FABRICA / "databricks.yml").read_text(encoding="utf-8")

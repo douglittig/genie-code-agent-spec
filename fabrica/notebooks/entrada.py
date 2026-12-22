@@ -12,7 +12,7 @@
 
 import json
 
-from fabrica_core import config, entrada, issues_tabela, jira
+from fabrica_core import config, entrada, issues_tabela, jira, prompts
 
 dbutils.widgets.text("issue_id", "")
 dbutils.widgets.text("fase", "triagem")
@@ -36,6 +36,12 @@ if erros:
     raise Exception(f"{entrada.RECUSA}: " + "; ".join(erros))
 
 texto = entrada.texto(issue, comentarios, cfg)
+prompt, erros = entrada.prompt(issue_id, fase, texto)
+if erros:
+    raise Exception(f"{entrada.RECUSA}: " + "; ".join(erros))
+# O agente recebe este: o campo Prompt da tarefa Genie Code tem só {{tasks.entrada.values.prompt}}.
+dbutils.jobs.taskValues.set(key="prompt", value=prompt)
+# Só para o plano B do E15, com o prompt colado na UI (fabrica/degraus/1-triagem.md, passo 1.4).
 dbutils.jobs.taskValues.set(key="issue_texto", value=texto)
 dbutils.notebook.exit(json.dumps({"gate": "entrada", "ok": True, "issue_id": issue_id, "fase": fase,
-                                  "caracteres": len(texto)}))
+                                  "caracteres": len(texto), "versao_prompt": prompts.identidade(fase)}))
