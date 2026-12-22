@@ -91,10 +91,13 @@ O componente da task tem @skill-databricks em "Constrói com" no DESIGN?
 4. Siga as dependências: uma task só começa depois das que ela cita em "Depende de".
 5. **Fim de cada task:**
    1. Rode o nível de gate da task: o comando da seção Gates do TASKS.
-   2. Rode as provas dela, que decidem se o critério ficou verdade:
+   2. Rode o gate `provas`, que roda a linha `**Build**` (build, lint, validação) e as provas da
+      task, que decidem se o critério ficou verdade. Rode também na task sem critério:
       - Grande e Complexo: `sdd_gates provas docs/planning/TASKS_{FEATURE}.md --task T<n>`
       - Médio: `sdd_gates provas docs/specs/DEFINE_{FEATURE}.md --criterio R<n>.<m>`
-   3. Só com os dois verdes, faça o commit da task (um commit por task) e copie para o state a
+   3. Build vermelho aqui foi a task que quebrou: ele estava verde no `--executar`. Corrija o
+      código; nunca mude a linha `**Build**` nem desligue a regra do lint para passar.
+   4. Só com os dois verdes, faça o commit da task (um commit por task) e copie para o state a
       última linha do `provas`. Prova de passeio aparece como aviso: rode a consulta no dev e
       registre no state o que ela mostrou.
 

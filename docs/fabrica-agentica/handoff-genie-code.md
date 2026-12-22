@@ -152,7 +152,7 @@ Todos os tamanhos passam pela fábrica. O agente escreve e prova; quem decide é
 
 **Mesma versão nos dois lugares:** a cada troca de commit dos gates, o Git Folder `<git_folder_fabrica>`, de onde o agente lê `fabrica/schemas/`, é atualizado para o mesmo SHA; o gate rejeita JSON validado contra outra versão.
 
-**Dois tipos de gate:** `fabrica/notebooks/gate_*.py` valida os contratos da fábrica (JSON das tarefas, provas, caminhos, hash). O `sdd-gates` valida os artefatos do SDD (spec, tasks, verificação) e é usado pelo redator e pelo executor durante o trabalho, e pelo `fabrica/notebooks/gate_artefato.py`, que o roda fora do alcance do agente. **No `sdd-gates` 0.5.0:** o gate `provas` roda cada prova no commit atual e sai em JSON com `--json`; a linha de aprovação leva o hash do conteúdo aprovado (`sdd_gates hash`), e `--aprovado` reprova o artefato mudado depois. O hash não diz quem aprovou, porque o agente que grava a linha calcula o hash: na fábrica, quem aprovou vem do PR, conferido pelo Job B (D14), que compara o hash do arquivo na `main` com o do commit aprovado.
+**Dois tipos de gate:** `fabrica/notebooks/gate_*.py` valida os contratos da fábrica (JSON das tarefas, provas, caminhos, hash). O `sdd-gates` valida os artefatos do SDD (spec, tasks, verificação) e é usado pelo redator e pelo executor durante o trabalho, e pelo `fabrica/notebooks/gate_artefato.py`, que o roda fora do alcance do agente. **No `sdd-gates` 0.6.0:** o gate `provas` roda a linha `**Build**` (build, lint, validação) e cada prova no commit atual e sai em JSON com `--json`; a linha de aprovação leva o hash do conteúdo aprovado (`sdd_gates hash`), e `--aprovado` reprova o artefato mudado depois. O hash não diz quem aprovou, porque o agente que grava a linha calcula o hash: na fábrica, quem aprovou vem do PR, conferido pelo Job B (D14), que compara o hash do arquivo na `main` com o do commit aprovado.
 
 ## 5. Discussão: o que pesou e onde as fontes divergem
 
@@ -285,7 +285,7 @@ O revisor não comenta no PR nem bloqueia merge: só grava. O ganho de velocidad
 
 ### Degrau 3 · Spec e implementação, um tamanho por vez
 
-Pré-requisitos: E13 e E14 sem parada aberta (o gate `provas`, o hash da aprovação e o `@sdd-build` usando os dois já estão no `sdd-gates` 0.5.0). A ordem é a do D16; cada passo só começa com o anterior aceito.
+Pré-requisitos: E13 e E14 sem parada aberta (o gate `provas`, o hash da aprovação e o `@sdd-build` usando os dois já estão no `sdd-gates`, versão 0.6.0). A ordem é a do D16; cada passo só começa com o anterior aceito.
 
 | Passo | Libera | Aceite (proposto) |
 |---|---|---|

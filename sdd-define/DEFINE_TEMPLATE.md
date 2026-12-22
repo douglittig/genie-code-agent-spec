@@ -188,7 +188,8 @@
        Prova: run <nome> | <a linha que o teste imprime ao passar, com PASSED>
        Prova: `<comando sozinho>`        (prova solta: o código de saída decide)
        Prova: passeio — <o que a consulta no dev mostra>
-     **Build**: os comandos de build, lint e validação do repo, entre crases; repo sem build:
+     **Build**: os comandos de build, lint e validação do repo, entre crases, rápidos e só
+     de leitura (rodam antes da 1ª mudança e no fim de cada passo do Build); repo sem build:
      "nenhum — motivo". Guia de cada tipo de prova: sdd-workflow/PROVAS.md. -->
 
 **Build**: {`databricks bundle validate -t dev` | nenhum — motivo}

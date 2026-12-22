@@ -117,7 +117,7 @@ Regras que o agente **nunca** deve esquecer — valem em qualquer fase:
 | Operar somente na `jira_key` do state — nunca busca (`jira_search`) | `sdd-doc`, `sdd-po` |
 | Confluence: só `confluence_get_page` na URL dada — nunca `confluence_search` | `sdd-define` |
 | Não editar skills `databricks-*` à mão (o sync sobrescreve) | Proveniência + `OWN_SKILLS` |
-| `sdd_gates define` verde e aprovação gravada antes de sair do Define; `sdd_gates tasks` verde no PO e no Design; `--executar` (aprovação + build verde) antes da 1ª mudança do Build | Pacote `gates/` + seção Gates do `sdd-workflow` |
+| `sdd_gates define` verde e aprovação gravada, com o hash, antes de sair do Define; `sdd_gates tasks` verde no PO e no Design; `--executar` (aprovação + build verde) antes da 1ª mudança do Build; `sdd_gates provas` (linha Build + provas) verde no fim de cada task | Pacote `gates/` + seção Gates do `sdd-workflow` |
 | ADR é vinculante — não reabrir decisões no Design/Build | `sdd-design` |
 | Aprovação da spec e do plano gravada com as palavras do usuário — nunca inventada | Contrato de execução (`sdd-workflow`) |
 | Raio de ação: a aprovação libera editar e commitar na branch da feature e testar no ambiente de desenvolvimento; push, `bundle deploy`/`run`/`destroy` em **qualquer** target (inclusive dev), tabela fora do dev, grant e schedule pedem ok explícito | Contrato de execução (`sdd-workflow`) |

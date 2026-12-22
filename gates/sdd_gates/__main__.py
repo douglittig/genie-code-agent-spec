@@ -2,7 +2,7 @@
 
   define     gate do Define (DEFINE_*.md)
   tasks      gate do plano de tarefas (TASKS_*.md)
-  provas     roda as provas de aceite (## Provas do DEFINE Médio ou do TASKS)
+  provas     roda a linha Build e as provas de aceite (## Provas do DEFINE Médio ou do TASKS)
   hash       hash do conteúdo de um artefato, para a linha **Aprovado**
   selftest   testa os gates por mutação
 

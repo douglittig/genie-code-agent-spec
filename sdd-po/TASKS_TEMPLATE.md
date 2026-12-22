@@ -76,8 +76,9 @@
        Prova: run <nome> | <a linha que o teste imprime ao passar, com PASSED>
        Prova: `<comando sozinho>`        (prova solta: o código de saída decide)
        Prova: passeio — <o que a consulta no dev mostra>
-     **Build**: os comandos de build, lint e validação do repo, entre crases, que rodam uma vez
-     antes da 1ª task (gate tasks --executar) e no fim. Repo novo, sem build: "nenhum — motivo".
+     **Build**: os comandos de build, lint e validação do repo, entre crases, que rodam antes
+     da 1ª task (gate tasks --executar) e no fim de cada task (gate provas): rápidos e só de
+     leitura, sem --fix nem deploy. Repo novo, sem build: "nenhum — motivo".
      **Run <nome>**: um grupo de testes rodado uma vez; ponha o -v para cada teste imprimir a linha.
      Guia de cada tipo de prova: sdd-workflow/PROVAS.md. -->
 

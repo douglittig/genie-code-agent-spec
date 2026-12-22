@@ -3,7 +3,7 @@
 Guia de quem escreve prova: o `@sdd-po` (seção Provas do TASKS, no Grande e no Complexo), o
 `@sdd-define` (seção Provas do DEFINE, no Médio) e o `@sdd-build` (os testes). O gate
 `sdd_gates tasks` (ou `define`, no Médio) confere o formato; no Build, o gate `sdd_gates provas`
-roda cada uma no commit atual: as da task no fim de cada task (`--task T<n>`) e todas no fim.
+roda a linha `Build` e cada prova no commit atual: as da task no fim de cada task (`--task T<n>`) e todas no fim.
 
 **A prova nasce do critério de aceite, nunca da implementação.** O valor esperado é o que a spec
 define, escrito no teste. Spec sem valor preciso para um caso é pergunta para o usuário, não
@@ -39,8 +39,10 @@ Prova: `databricks bundle validate -t prod -o json | python3 tests/config/confer
 - **`passeio — …`:** o que a consulta no target de desenvolvimento mostra, para o que só se vê
   rodando a feature. Use pouco: o passeio não roda de novo sozinho.
 - **`**Build**:`** os comandos de build, lint e validação que o repo já tem, entre crases. Rodam
-  uma vez antes da primeira task (`--executar`): vermelho ali para o Build, porque um comando que
-  já falha não serve de gate. Repo novo, sem build: `**Build**: nenhum — motivo`. O que vai
+  antes da primeira task (`--executar`): vermelho ali para o Build, porque um comando que já falha
+  não serve de gate. E rodam de novo no fim de cada task (gate `provas`), para a task não quebrar
+  o lint ou o bundle sem ninguém ver. Por isso: comandos rápidos, que só leem e conferem o repo
+  inteiro (`ruff check .`), nunca um que corrige (`--fix`), faz deploy ou grava. Repo novo, sem build: `**Build**: nenhum — motivo`. O que vai
   existir depois (testes de configuração, `bundle validate`) entra como prova dos critérios que
   dependem dele.
 - **Bytecode e cache:** `PYTHONDONTWRITEBYTECODE=1` e `-p no:cacheprovider` nos comandos de

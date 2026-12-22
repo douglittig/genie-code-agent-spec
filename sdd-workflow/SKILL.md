@@ -119,7 +119,7 @@ plataforma bloqueia o push para a `main`, mesmo com o ok do usuário.
 
 Um gate é um script que decide, por código, se a etapa pode avançar. O código dos gates fica num
 **segundo Git Folder deste mesmo repo, fora de `.assistant`**, chamado `sdd-gates`. Versão mínima
-exigida por estas skills: **0.5.0**.
+exigida por estas skills: **0.6.0**.
 
 Duas coisas que o Genie Code bloqueia, e que você não deve tentar contornar:
 - executar scripts dentro de `.assistant/skills` (nem copiando o código de lá);
@@ -146,7 +146,7 @@ Duas coisas que o Genie Code bloqueia, e que você não deve tentar contornar:
 | `define … --executar` | Antes da 1ª mudança do Build, no Médio | O mesmo do `--aprovado` + roda a linha `**Build**` das Provas uma vez: vermelho antes de mudar = parar |
 | `tasks` | PO e Design | `PYTHONPATH=<gates> python3 -m sdd_gates tasks docs/planning/TASKS_{FEATURE}.md` (lê o DEFINE e, se existir, o DESIGN; com `--aprovado` depois da aprovação do plano) |
 | `tasks … --executar` | Antes da 1ª task do Build, no Grande e no Complexo | O mesmo do `--aprovado` + DESIGN presente + roda a linha `**Build**` das Provas uma vez: vermelho antes de mudar = parar |
-| `provas` | Build: no fim de cada task e no fim do Build | `PYTHONPATH=<gates> python3 -m sdd_gates provas docs/planning/TASKS_{FEATURE}.md --task T<n>` (Grande e Complexo) ou `… provas docs/specs/DEFINE_{FEATURE}.md` (Médio); sem `--task`, todas. Roda cada `Run` e cada prova solta e procura a linha esperada; passeio vira aviso e vai para o state |
+| `provas` | Build: no fim de cada task e no fim do Build | `PYTHONPATH=<gates> python3 -m sdd_gates provas docs/planning/TASKS_{FEATURE}.md --task T<n>` (Grande e Complexo) ou `… provas docs/specs/DEFINE_{FEATURE}.md` (Médio); sem `--task`, todas. Roda sempre a linha `**Build**` inteira (build, lint, validação), mesmo na task sem critério; depois, cada `Run` e cada prova solta e procura a linha esperada; passeio vira aviso e vai para o state |
 | `hash` | Na hora de gravar uma aprovação | `PYTHONPATH=<gates> python3 -m sdd_gates hash <artefato>`: o valor vai no fim da linha `**Aprovado**` |
 
 **Provas:** o guia [`PROVAS.md`](PROVAS.md), nesta skill, diz como escrever a prova de cada

@@ -76,7 +76,7 @@ Usar como base para próximas sessões de trabalho.
 
 ### 10. Fábrica: degraus 2, 3, 4 e S
 **Contexto:** `fabrica/` já tem o degrau 0 (roteiro, SQL, kit de experimentos, linha de base) e o degrau 1 (Job A, Job B, triagem). Os degraus seguintes dependem do resultado dos experimentos E1 a E14 e da linha de base, que decide a ordem (D12).
-**O que falta:** Com os experimentos registrados: `gate_artefato`, redator, executor, `gate_provas`, juiz e o Job B que abre PR (degrau 3), e depois detecção (2), entrega e medição (4) e revisor em sombra (S), na ordem que a linha de base indicar. O gate `provas` e o hash da aprovação já estão no `sdd-gates` 0.5.0; quem aprovou vem do PR (D14).
+**O que falta:** Com os experimentos registrados: `gate_artefato`, redator, executor, `gate_provas`, juiz e o Job B que abre PR (degrau 3), e depois detecção (2), entrega e medição (4) e revisor em sombra (S), na ordem que a linha de base indicar. O gate `provas` e o hash da aprovação já estão no `sdd-gates` (0.6.0); quem aprovou vem do PR (D14).
 **Origem:** Decisão de 2026-12-21.
 
 ---
@@ -94,3 +94,4 @@ Usar como base para próximas sessões de trabalho.
 | Gate `provas`, hash na aprovação, `sdd-build` com `--executar` e `provas`, Ship do Médio e TASKS na cascata (`sdd_gates` 0.5.0) | 2026-12-21 |
 | Pasta `fabrica/` com o degrau 0 (preparação, experimentos, linha de base) e o degrau 1 (triagem só leitura) | 2026-12-21 |
 | Lint do repo (`ruff`, `shellcheck`, `actionlint`) e validador das skills na CI, em todo PR | 2026-12-21 |
+| Gate `provas` roda também a linha `**Build**` (build, lint, validação) no fim de cada task (`sdd_gates` 0.6.0) | 2026-12-21 |

@@ -131,7 +131,8 @@ Prova: run unit | tests/unit/test_status.py::test_r2_1_refunded_sai_da_silver PA
   rodando.
 - **Build:** os comandos de build, lint e validação que o repo já tem. Repo novo, sem build:
   `**Build**: nenhum — motivo`, e o que vai existir depois entra como prova dos critérios que
-  dependem dele. O `--executar` roda essa linha antes da primeira task: vermelho para o Build.
+  dependem dele. O `--executar` roda essa linha antes da primeira task (vermelho para o
+  Build), e o gate `provas` a roda de novo no fim de cada task: use comandos rápidos, que só leem.
 - Agendamento: a prova confere o target que o critério cita, pela configuração resolvida
   (`databricks bundle validate -t <target> -o json`), e confere `PAUSED` no target de
   desenvolvimento.
