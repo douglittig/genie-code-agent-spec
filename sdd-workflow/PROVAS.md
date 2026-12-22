@@ -2,8 +2,8 @@
 
 Guia de quem escreve prova: o `@sdd-po` (seção Provas do TASKS, no Grande e no Complexo), o
 `@sdd-define` (seção Provas do DEFINE, no Médio) e o `@sdd-build` (os testes). O gate
-`sdd_gates tasks` (ou `define`, no Médio) confere o formato; na Fase 4, o gate `provas` roda
-cada uma no commit atual.
+`sdd_gates tasks` (ou `define`, no Médio) confere o formato; no Build, o gate `sdd_gates provas`
+roda cada uma no commit atual: as da task no fim de cada task (`--task T<n>`) e todas no fim.
 
 **A prova nasce do critério de aceite, nunca da implementação.** O valor esperado é o que a spec
 define, escrito no teste. Spec sem valor preciso para um caso é pergunta para o usuário, não
@@ -95,7 +95,7 @@ def test_r2_1_refunded_sai_da_silver(spark):
 ```
 
 - **O nome do teste começa pelo critério** (`test_r2_1_…`): é o que vai na linha da prova, e o
-  que o Verifier usa para achar o teste de cada critério.
+  que o gate `provas` procura na saída e o que quem revisa usa para achar o teste de cada critério.
 - **Dados escritos no teste**, com esquema explícito. O esperado é o valor da spec, digitado. Nunca
   calcule o esperado com a função que está sendo testada.
 - **Um teste por critério e um por caso de borda** que o DEFINE ou a rubrica citam (empate, nulo,

@@ -31,10 +31,13 @@ Vale em toda feature, mesmo que nenhuma outra skill tenha sido aberta.
    - Há duas paradas humanas: **aprovar a spec** e **aprovar o plano de tarefas** (no tamanho
      Médio, só a spec).
    - Toda aprovação é gravada no artefato, com a versão aprovada e as palavras do usuário:
-     `**Aprovado**: AAAA-MM-DD — v<versão> — usuário: "<palavras dele>"`. Nunca grave uma
-     aprovação que o usuário não deu.
+     `**Aprovado**: AAAA-MM-DD — v<versão> — usuário: "<palavras dele>" — sha256: <hash>`. O hash
+     sai de `python3 -m sdd_gates hash <artefato>`, rodado na hora em que o usuário aprova, e
+     prende a aprovação ao conteúdo daquele momento. Nunca grave uma aprovação que o usuário
+     não deu.
    - Aprovação vale para uma versão. Mudou o artefato depois: versão nova no histórico, Status
-     "Em revisão" e aprovação nova. Os gates reprovam aprovação de versão antiga.
+     "Em revisão" e aprovação nova. Os gates reprovam aprovação de versão antiga e conteúdo com
+     hash diferente do aprovado.
    - Toda pergunta vai para o arquivo da etapa **antes** de ser feita, e toda resposta do usuário
      **no mesmo turno**. O chat não sobrevive a uma sessão nova nem a um chat novo.
 2. **Teste nasce do critério de aceite** (*acceptance criterion*) e confere o resultado que a
@@ -49,7 +52,7 @@ Vale em toda feature, mesmo que nenhuma outra skill tenha sido aberta.
    documentação para isso" vale mais que um palpite plausível.
 6. **A feature vive nos arquivos, nunca na memória do Genie Code.** Estado, decisões e respostas
    do usuário vão para `docs/` e `.sdd/`. Não grave a feature na memória do assistente: ela passa
-   para outras sessões, inclusive a do Verifier, sem passar por revisão.
+   para outras sessões, inclusive a de quem revisa, sem passar por revisão.
 7. **Relate só o que a ferramenta confirmou.** "Passou", "gravei", "fiz o commit" vêm depois da
    saída que mostra isso, nunca antes. Ainda não viu o resultado: diga que ainda não viu.
 
@@ -116,7 +119,7 @@ plataforma bloqueia o push para a `main`, mesmo com o ok do usuário.
 
 Um gate é um script que decide, por código, se a etapa pode avançar. O código dos gates fica num
 **segundo Git Folder deste mesmo repo, fora de `.assistant`**, chamado `sdd-gates`. Versão mínima
-exigida por estas skills: **0.4.0**.
+exigida por estas skills: **0.5.0**.
 
 Duas coisas que o Genie Code bloqueia, e que você não deve tentar contornar:
 - executar scripts dentro de `.assistant/skills` (nem copiando o código de lá);
@@ -143,6 +146,8 @@ Duas coisas que o Genie Code bloqueia, e que você não deve tentar contornar:
 | `define … --executar` | Antes da 1ª mudança do Build, no Médio | O mesmo do `--aprovado` + roda a linha `**Build**` das Provas uma vez: vermelho antes de mudar = parar |
 | `tasks` | PO e Design | `PYTHONPATH=<gates> python3 -m sdd_gates tasks docs/planning/TASKS_{FEATURE}.md` (lê o DEFINE e, se existir, o DESIGN; com `--aprovado` depois da aprovação do plano) |
 | `tasks … --executar` | Antes da 1ª task do Build, no Grande e no Complexo | O mesmo do `--aprovado` + DESIGN presente + roda a linha `**Build**` das Provas uma vez: vermelho antes de mudar = parar |
+| `provas` | Build: no fim de cada task e no fim do Build | `PYTHONPATH=<gates> python3 -m sdd_gates provas docs/planning/TASKS_{FEATURE}.md --task T<n>` (Grande e Complexo) ou `… provas docs/specs/DEFINE_{FEATURE}.md` (Médio); sem `--task`, todas. Roda cada `Run` e cada prova solta e procura a linha esperada; passeio vira aviso e vai para o state |
+| `hash` | Na hora de gravar uma aprovação | `PYTHONPATH=<gates> python3 -m sdd_gates hash <artefato>`: o valor vai no fim da linha `**Aprovado**` |
 
 **Provas:** o guia [`PROVAS.md`](PROVAS.md), nesta skill, diz como escrever a prova de cada
 critério (formato, tipo por critério, matriz de testes padrão, antipadrões). É lido pelo

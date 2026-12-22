@@ -23,7 +23,8 @@ Erros (exit 1):
   - tamanho Médio sem a seção Provas, ou com provas que não passam nas regras do gate tasks
     (uma por critério, com a linha **Build** e o comando que decide cada uma)
   - com --aprovado: sem linha **Aprovado** com a versão e as palavras do usuário, aprovação de
-    uma versão que não é a última do Histórico de revisões, pergunta em aberto, pergunta do
+    uma versão que não é a última do Histórico de revisões, conteúdo com hash diferente do
+    aprovado (mudou depois de aprovar, sem versão nova), pergunta em aberto, pergunta do
     Registro sem resposta, ou dimensão implícita sem destino
   - com --executar (só no Médio, antes da 1ª mudança do Build): o mesmo do --aprovado, ou o
     build vermelho antes de mudar qualquer coisa
@@ -35,6 +36,7 @@ Avisos (exit 1 só com --estrito):
   - pergunta em aberto, ou pergunta do Registro sem resposta (antes da aprovação)
   - trecho do pedido original que nenhuma origem cita
   - Identificação sem Tamanho; seção Provas num DEFINE Grande ou Complexo (lá elas vão no TASKS)
+  - com --aprovado: linha **Aprovado** sem o hash (`python3 -m sdd_gates hash`)
 
 Uso:
   python3 -m sdd_gates define docs/specs/DEFINE_<FEATURE>.md [--aprovado | --executar] [--estrito]
@@ -366,7 +368,7 @@ def valida(caminho, aprovado=False, executar=False):
 
     # 11. Aprovação (com --aprovado ou --executar)
     if aprovado:
-        md.confere_aprovacao(linhas, rel, "a spec")
+        md.confere_aprovacao(linhas, rel, "a spec", texto=caminho.read_text(encoding="utf-8"))
 
     # 12. Provas: no Médio, uma por critério, aprovadas com a spec; no Grande e no Complexo, no TASKS
     tam = md.tamanho(linhas)

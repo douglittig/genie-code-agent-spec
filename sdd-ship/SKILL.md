@@ -33,7 +33,8 @@ description: |
 │                                                                      │
 │  1. VERIFICAÇÃO DE ARTEFATOS (confirmar completude)                 │
 │     └─ Ler: docs/specs/DEFINE_{FEATURE}.md                          │
-│     └─ Ler: docs/designs/DESIGN_{FEATURE}.md                        │
+│     └─ Ler: docs/planning/TASKS_{FEATURE}.md   (Grande e Complexo)  │
+│     └─ Ler: docs/designs/DESIGN_{FEATURE}.md   (Grande e Complexo)  │
 │     └─ Ler: .sdd/features/{FEATURE}/BUILD_REPORT.md           │
 │                                                                      │
 │  2. VALIDAÇÃO DO BUILD REPORT                                        │
@@ -68,9 +69,11 @@ description: |
 
 **Processo:**
 
-1. Verificar se todos os artefatos existem (DEFINE, DESIGN, BUILD_REPORT)
+1. Verificar se os artefatos do tamanho existem: DEFINE e BUILD_REPORT sempre; TASKS e DESIGN no
+   Grande e no Complexo (o Médio não tem plano nem design: as provas estão no DEFINE)
 2. Checar se BUILD_REPORT mostra 100% de conclusão
-3. Confirmar todos os testes passando
+3. Confirmar as provas verdes no commit que vai para o PR: `sdd_gates provas` sem filtro, no TASKS
+   (Grande e Complexo) ou no DEFINE (Médio), com a árvore limpa (`@sdd-workflow`, seção Gates)
 4. Confirmar sem problemas bloqueadores
 
 **Checklist:**
@@ -78,10 +81,10 @@ description: |
 ```text
 VERIFICAÇÃO PRÉ-SHIP
 ├─ [ ] Documento DEFINE existe
-├─ [ ] Documento DESIGN existe
+├─ [ ] TASKS e DESIGN existem (Grande e Complexo)
 ├─ [ ] BUILD_REPORT existe
 ├─ [ ] BUILD_REPORT mostra 100% de conclusão
-├─ [ ] Todos os testes passando
+├─ [ ] `sdd_gates provas` verde no último commit, árvore limpa
 └─ [ ] Sem problemas bloqueadores documentados
 ```
 
@@ -102,7 +105,8 @@ VERIFICAÇÃO PRÉ-SHIP
 .sdd/archive/{FEATURE}/
 ├── DEFINE_{FEATURE}.md
 ├── ADR_{FEATURE}.md         (se existir)
-├── DESIGN_{FEATURE}.md
+├── TASKS_{FEATURE}.md       (Grande e Complexo)
+├── DESIGN_{FEATURE}.md      (Grande e Complexo)
 ├── BUILD_REPORT_{FEATURE}.md
 ├── {FEATURE}.state.md       (ledger de rastreabilidade arquivado)
 └── SHIPPED_{DATE}.md
@@ -208,7 +212,8 @@ CHECKLIST PRÉ-VOO
 | Arquivo | Propósito |
 |---------|-----------|
 | DEFINE_{FEATURE}.md | Requisitos |
-| DESIGN_{FEATURE}.md | Arquitetura |
+| TASKS_{FEATURE}.md | Plano e provas (Grande e Complexo) |
+| DESIGN_{FEATURE}.md | Arquitetura (Grande e Complexo) |
 | BUILD_REPORT_{FEATURE}.md | Log de implementação |
 | SHIPPED_{DATE}.md | Este documento |
 
@@ -238,7 +243,8 @@ Em seguida, arquivar o **state** junto dos demais artefatos em `.sdd/archive/{FE
 - BUILD_REPORT mostra tarefas incompletas
 - Testes falhando
 - Problemas bloqueadores documentados
-- Artefatos necessários faltando (DEFINE, DESIGN, BUILD_REPORT)
+- Artefatos do tamanho faltando (DEFINE e BUILD_REPORT; TASKS e DESIGN no Grande e no Complexo)
+- `sdd_gates provas` vermelho, ou rodado com mudança não commitada
 
 ---
 

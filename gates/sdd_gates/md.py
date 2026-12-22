@@ -8,6 +8,7 @@ moram aqui.
 Python puro (só biblioteca padrão). Nunca lê o código do projeto, só markdown.
 """
 
+import hashlib
 import re
 import unicodedata
 
@@ -18,7 +19,14 @@ APROVACAO_RE = re.compile(
     r'(?:v(\d+(?:\.\d+)*)\s*[—–-]\s*)?usu[aá]rio:\s*["“](.+?)["”]'
 )
 VERSAO_RE = re.compile(r"\bv?(\d+(?:\.\d+)*)\b")
-FORMATO_APROVACAO = '**Aprovado**: AAAA-MM-DD — v<versão> — usuário: "<palavras dele>"'
+FORMATO_APROVACAO = '**Aprovado**: AAAA-MM-DD — v<versão> — usuário: "<palavras dele>" — sha256: <hash>'
+# Hash do conteúdo aprovado, no fim da linha **Aprovado** (`python3 -m sdd_gates hash <arquivo>`).
+HASH_RE = re.compile(r"sha256:\s*([0-9a-f]{12,64})\b", re.I)
+TAMANHO_HASH = 16
+STATUS_RE = re.compile(r"^\|\s*\**\s*Status\s*\**\s*\|", re.I)
+# O que muda ao aprovar e não entra no hash: a própria aprovação, o histórico (a versão tem
+# checagem própria) e a linha Status da Identificação.
+FORA_DO_HASH = ("Aprovação", "Histórico de revisões")
 PLACEHOLDER_RE = re.compile(r"\{[^{}\n]{1,80}\}")
 
 
@@ -152,11 +160,46 @@ def ultima_aprovacao(linhas):
     return lista[-1] if lista else None
 
 
-def confere_aprovacao(linhas, rel, artefato="o artefato"):
-    """Aprovação gravada com as palavras do usuário e para a última versão do histórico.
+def hash_artefato(texto):
+    """Hash do conteúdo que a aprovação cobre (16 caracteres hexadecimais).
 
-    Aprovar não cria versão. Se o artefato mudou depois (versão nova no histórico), a
-    aprovação antiga não vale para ele. Devolve a versão aprovada, ou None.
+    Fica fora o que muda ao aprovar: as seções de FORA_DO_HASH, a linha Status e os
+    comentários HTML do template. Espaço no fim da linha e linha em branco não contam,
+    para que reformatar não pareça mudança. Blocos de código contam: SQL é conteúdo.
+    """
+    alvos = {normaliza(t) for t in FORA_DO_HASH}
+    saida, pulando, nivel_pulo, em_codigo = [], False, 0, False
+    for linha in sem_comentarios_html(texto.splitlines()):
+        if linha.lstrip().startswith("```"):
+            em_codigo = not em_codigo
+        n, titulo = (0, None) if em_codigo else nivel_titulo(linha)
+        if n:
+            t = normaliza(titulo)
+            if pulando and n <= nivel_pulo:
+                pulando = False
+            if not pulando and any(t == a or t.startswith(a + " (") for a in alvos):
+                pulando, nivel_pulo = True, n
+        if pulando or STATUS_RE.match(linha) or not linha.strip():
+            continue
+        saida.append(linha.rstrip())
+    return hashlib.sha256("\n".join(saida).encode("utf-8")).hexdigest()[:TAMANHO_HASH]
+
+
+def linha_da_ultima_aprovacao(linhas):
+    """A última linha **Aprovado** da seção Aprovação, inteira; None se não há."""
+    sec = secao(linhas, "Aprovação", nivel=2) or []
+    achadas = [linha for linha in sec if APROVACAO_RE.search(linha)]
+    return achadas[-1] if achadas else None
+
+
+def confere_aprovacao(linhas, rel, artefato="o artefato", texto=None):
+    """Aprovação gravada com as palavras do usuário, para a última versão do histórico e,
+    se `texto` vier, para este conteúdo (hash).
+
+    Aprovar não cria versão. Se o artefato mudou depois (versão nova no histórico, ou
+    conteúdo diferente do hash aprovado), a aprovação antiga não vale para ele. O hash
+    não prova quem aprovou: o agente que grava a linha também calcula o hash. Ele pega a
+    mudança feita depois da aprovação sem versão nova. Devolve a versão aprovada, ou None.
     """
     ap = ultima_aprovacao(linhas)
     if ap is None:
@@ -172,6 +215,15 @@ def confere_aprovacao(linhas, rel, artefato="o artefato"):
     elif versao != ultima:
         rel.erro(f"a aprovação é da v{versao}, mas a última versão no Histórico de revisões é {ultima}: "
                  f"{artefato} mudou depois de aprovado e precisa de aprovação nova (aprovar não cria versão)")
+    if texto is not None:
+        m = HASH_RE.search(linha_da_ultima_aprovacao(linhas) or "")
+        atual = hash_artefato(texto)
+        if m is None:
+            rel.aviso(f"aprovação sem o hash do conteúdo aprovado: rode `python3 -m sdd_gates hash <arquivo>` "
+                      f"na hora em que o usuário aprovar e termine a linha **Aprovado** com ' — sha256: {atual}'")
+        elif not atual.startswith(m.group(1).lower()[:TAMANHO_HASH]):
+            rel.erro(f"o conteúdo d{artefato} mudou depois da aprovação (sha256 aprovado {m.group(1)[:TAMANHO_HASH]}, "
+                     f"atual {atual}): grave versão nova no Histórico de revisões e peça aprovação nova")
     return versao
 
 

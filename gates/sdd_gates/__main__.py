@@ -2,6 +2,8 @@
 
   define     gate do Define (DEFINE_*.md)
   tasks      gate do plano de tarefas (TASKS_*.md)
+  provas     roda as provas de aceite (## Provas do DEFINE Médio ou do TASKS)
+  hash       hash do conteúdo de um artefato, para a linha **Aprovado**
   selftest   testa os gates por mutação
 
 Códigos de saída: 0 ok, 1 não passou, 2 erro de uso.
@@ -9,11 +11,13 @@ Códigos de saída: 0 ok, 1 não passou, 2 erro de uso.
 
 import sys
 
-from . import __version__, define, selftest, tasks
+from . import __version__, define, hash as hash_, provas, selftest, tasks
 
 GATES = {
     "define": define.main,
     "tasks": tasks.main,
+    "provas": provas.main,
+    "hash": hash_.main,
     "selftest": selftest.main,
 }
 

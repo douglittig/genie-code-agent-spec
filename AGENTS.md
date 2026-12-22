@@ -73,7 +73,7 @@ O prefixo indica a origem da skill:
 | `sdd-dev-workflow` | 4+ | EM DESENVOLVIMENTO | Branch → código → validação → PR → merge |
 | `sdd-code-reviewer` | 4+ | EM DESENVOLVIMENTO | Code review: segurança, qualidade, performance |
 
-> **Reescrita parcial:** `sdd-workflow`, `sdd-define`, `sdd-po` e `sdd-design` estão no formato novo (passos numerados, gate por código); `sdd-build`, `sdd-ship` e `sdd-iterate` ainda seguem o do AgentSpec (níveis de confiança, checklists). O gate `provas` e o Verifier, citados em `PROVAS.md` e `sdd-workflow`, **ainda não existem**: o `sdd_gates` só tem `define`, `tasks` e `selftest`. A "Fase 4" do `PROVAS.md` é a próxima etapa dessa reescrita, não a coluna Fase da tabela.
+> **Reescrita parcial:** `sdd-workflow`, `sdd-define`, `sdd-po` e `sdd-design` estão no formato novo (passos numerados, gate por código); `sdd-build`, `sdd-ship` e `sdd-iterate` ainda seguem o do AgentSpec (níveis de confiança, checklists), com os gates do formato novo já encaixados: `--executar` antes da 1ª mudança, `provas` no fim de cada task, Médio sem TASKS nem DESIGN no Ship e o TASKS na cascata do Iterate. O `sdd_gates` tem `define`, `tasks`, `provas`, `hash` e `selftest`.
 
 ### Arquitetura do workflow SDD — skills autocontidas
 

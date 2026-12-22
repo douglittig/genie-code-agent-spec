@@ -19,6 +19,7 @@ python3 .claude/skills/run-genie-code-agent-spec/driver.py show sdd-define   # o
 python3 -m sdd_gates selftest
 python3 -m sdd_gates selftest -v | grep -i "coluna"   # não há filtro por teste: o -v lista cada mutante pelo nome
 python3 -m sdd_gates tasks sdd_gates/fixtures/TASKS_PEDIDOS_DIARIOS.md --aprovado --estrito   # um gate só, na fixture
+python3 -m sdd_gates hash sdd_gates/fixtures/DEFINE_PEDIDOS_DIARIOS.md   # mudou uma fixture aprovada: o hash da linha **Aprovado** muda junto
 uv run --no-project --python 3.10 python -m sdd_gates selftest   # versão mínima do pacote; a CI usa 3.10 e 3.12
 
 # Mudou a fábrica (fabrica/). Rodar a partir de fabrica/
@@ -99,7 +100,7 @@ O prefixo indica a origem da skill:
 | `sdd-dev-workflow` | 4+ | EM DESENVOLVIMENTO | Branch → código → validação → PR → merge |
 | `sdd-code-reviewer` | 4+ | EM DESENVOLVIMENTO | Code review: segurança, qualidade, performance |
 
-> **Reescrita parcial:** `sdd-workflow`, `sdd-define`, `sdd-po` e `sdd-design` estão no formato novo (passos numerados, gate por código); `sdd-build`, `sdd-ship` e `sdd-iterate` ainda seguem o do AgentSpec (níveis de confiança, checklists). O gate `provas` e o Verifier, citados em `PROVAS.md` e `sdd-workflow`, **ainda não existem**: o `sdd_gates` só tem `define`, `tasks` e `selftest`. A "Fase 4" do `PROVAS.md` é a próxima etapa dessa reescrita, não a coluna Fase da tabela.
+> **Reescrita parcial:** `sdd-workflow`, `sdd-define`, `sdd-po` e `sdd-design` estão no formato novo (passos numerados, gate por código); `sdd-build`, `sdd-ship` e `sdd-iterate` ainda seguem o do AgentSpec (níveis de confiança, checklists), com os gates do formato novo já encaixados: `--executar` antes da 1ª mudança, `provas` no fim de cada task, Médio sem TASKS nem DESIGN no Ship e o TASKS na cascata do Iterate. O `sdd_gates` tem `define`, `tasks`, `provas`, `hash` e `selftest`.
 
 ### Arquitetura do workflow SDD — skills autocontidas
 
@@ -127,7 +128,7 @@ Este repositório **é** um harness. Mapa dos 6 componentes:
 | **Tools** | MCP Confluence (`confluence_get_page`) + Jira (`jira_get_issue`, `jira_get_transitions`, `jira_add_comment`, `jira_transition_issue`, `jira_create_issue`) — limite de 20 ferramentas | ✅ |
 | **Sandbox / execução** | Genie Code Agent mode no workspace Databricks; compute definido no Contexto Técnico do DEFINE | ✅ |
 | **Orchestration** | Tamanho da feature (Pequeno → Complexo) escolhe as etapas + fim de etapa; handoffs Define→ADR→PO→Design→Build→Ship; delegação às `@databricks-*` pela coluna "Constrói com" do DESIGN; `sdd-doc` como hook transversal | ✅ |
-| **Guardrails / Hooks** | Define, PO e Design: gates por código (`sdd_gates`). Build, Ship e escrita no Jira: **prompt-level** (checklists nas skills). **Nenhum hook** obriga o agente a cumprir | ⚠️ parcial |
+| **Guardrails / Hooks** | Define, PO, Design e as provas do Build: gates por código (`sdd_gates`). O resto do Build, o Ship e a escrita no Jira: **prompt-level** (checklists nas skills). **Nenhum hook** obriga o agente a cumprir, e o hash da aprovação não prova quem aprovou | ⚠️ parcial |
 | **Observability** | Ledger `.sdd/features/{FEATURE}/state.md` (trajetória das fases + log de ações no Jira), `BUILD_REPORT_*`, `SHIPPED_*`, archive | ⚠️ sem custo/latência/evals |
 
 ### Guardrails inegociáveis
@@ -142,7 +143,7 @@ Regras que o agente **nunca** deve esquecer — valem em qualquer fase:
 | Operar somente na `jira_key` do state — nunca busca (`jira_search`) | `sdd-doc`, `sdd-po` |
 | Confluence: só `confluence_get_page` na URL dada — nunca `confluence_search` | `sdd-define` |
 | Não editar skills `databricks-*` à mão (o sync sobrescreve) | Proveniência + `OWN_SKILLS` |
-| `sdd_gates define` verde e aprovação gravada antes de sair do Define; `sdd_gates tasks` verde no PO e no Design; `--executar` (aprovação + build verde) antes da 1ª mudança do Build | Pacote `gates/` + seção Gates do `sdd-workflow` |
+| `sdd_gates define` verde e aprovação gravada, com o hash, antes de sair do Define; `sdd_gates tasks` verde no PO e no Design; `--executar` (aprovação + build verde) antes da 1ª mudança do Build; `sdd_gates provas` verde no fim de cada task | Pacote `gates/` + seção Gates do `sdd-workflow` |
 | ADR é vinculante — não reabrir decisões no Design/Build | `sdd-design` |
 | Aprovação da spec e do plano gravada com as palavras do usuário — nunca inventada | Contrato de execução (`sdd-workflow`) |
 | Raio de ação: a aprovação libera editar e commitar na branch da feature e testar no ambiente de desenvolvimento; push, `bundle deploy`/`run`/`destroy` em **qualquer** target (inclusive dev), tabela fora do dev, grant e schedule pedem ok explícito | Contrato de execução (`sdd-workflow`) |

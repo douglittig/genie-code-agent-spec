@@ -78,11 +78,25 @@ O componente da task tem @skill-databricks em "Constrói com" no DESIGN?
 
 **Processo:**
 
-1. Grande e Complexo: as tasks vêm de `docs/planning/TASKS_{FEATURE}.md`, na ordem do plano,
-   com o componente de cada uma no `docs/designs/DESIGN_{FEATURE}.md`. Antes, rode
-   `sdd_gates tasks docs/planning/TASKS_{FEATURE}.md --aprovado` (`@sdd-workflow`, seção Gates).
-2. Médio: liste os passos atômicos a partir dos critérios do DEFINE
-3. Siga as dependências: uma task só começa depois das que ela cita em "Depende de"
+1. **Antes da primeira mudança**, rode o gate com `--executar` (`@sdd-workflow`, seção Gates). Ele
+   confere a aprovação, o hash do conteúdo aprovado e roda a linha `**Build**` uma vez:
+   - Médio: `sdd_gates define docs/specs/DEFINE_{FEATURE}.md --executar`
+   - Grande e Complexo: `sdd_gates tasks docs/planning/TASKS_{FEATURE}.md --executar`
+
+   Exit 1 é parar: sem aprovação, artefato mudado depois de aprovado, ou build já vermelho antes
+   de você mexer. Copie a última linha da saída para o state.
+2. Grande e Complexo: as tasks vêm de `docs/planning/TASKS_{FEATURE}.md`, na ordem do plano,
+   com o componente de cada uma no `docs/designs/DESIGN_{FEATURE}.md`.
+3. Médio: liste os passos atômicos a partir dos critérios do DEFINE, um critério por passo.
+4. Siga as dependências: uma task só começa depois das que ela cita em "Depende de".
+5. **Fim de cada task:**
+   1. Rode o nível de gate da task: o comando da seção Gates do TASKS.
+   2. Rode as provas dela, que decidem se o critério ficou verdade:
+      - Grande e Complexo: `sdd_gates provas docs/planning/TASKS_{FEATURE}.md --task T<n>`
+      - Médio: `sdd_gates provas docs/specs/DEFINE_{FEATURE}.md --criterio R<n>.<m>`
+   3. Só com os dois verdes, faça o commit da task (um commit por task) e copie para o state a
+      última linha do `provas`. Prova de passeio aparece como aviso: rode a consulta no dev e
+      registre no state o que ela mostrou.
 
 **Output:**
 
@@ -187,13 +201,14 @@ python -c "from pyspark.sql import SparkSession; exec(open('{arquivo}').read())"
 
 ```text
 CHECKLIST PRÉ-VOO
-├─ [ ] Todas as tasks do plano concluídas, cada uma com o gate verde
+├─ [ ] Todas as tasks do plano concluídas, cada uma com o gate e o `sdd_gates provas` verdes
+├─ [ ] `sdd_gates provas` sem filtro verde no último commit, com a árvore limpa
 ├─ [ ] Cada arquivo verificado (lint, types, testes)
 ├─ [ ] Atribuição de agente registrada no BUILD_REPORT
 ├─ [ ] Sem segredos ou credenciais hardcoded
 ├─ [ ] Casos de erro tratados
 ├─ [ ] Status do DEFINE atualizado para "Built"
-├─ [ ] Status do DESIGN atualizado para "Built"
+├─ [ ] Status do DESIGN atualizado para "Built" (Grande e Complexo; o Médio não tem DESIGN)
 └─ [ ] BUILD_REPORT gerado
 ```
 

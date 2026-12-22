@@ -88,7 +88,7 @@ Prova: `python3 tests/integracao/confere_horario.py --target dev --ate 06:30`
 
 ## Aprovação
 
-**Aprovado**: 2026-11-02 — v1.0 — usuário: "plano aprovado, pode criar no Jira"
+**Aprovado**: 2026-11-02 — v1.0 — usuário: "plano aprovado, pode criar no Jira" — sha256: c6d2c193f47c93f1
 
 ## Histórico de revisões
 
