@@ -7,13 +7,16 @@ conhecido e tamanho limitado.
 O resto vem do desenho: o agente não tem credencial de escrita (handoff, seção 3).
 """
 
+import json
 import re
 import unicodedata
 
-LIMITE_ISSUE = 8000
+# Limites contados como em `tamanho`: com o texto fixo do prompt em volta, a issue tem de caber em
+# prompts.LIMITE_REFERENCIA (o teste confere). Em português dá de 4.000 a 4.600 caracteres.
+LIMITE_ISSUE = 6300
 # Dentro do limite acima. Sem a reserva, uma descrição longa apagaria a resposta do time a uma
 # pergunta da fábrica, que vem sempre no fim.
-LIMITE_COMENTARIOS = 3000
+LIMITE_COMENTARIOS = 2500
 MINIMO_COMENTARIO = 200
 
 CONTROLE_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
@@ -39,8 +42,22 @@ def segredos(texto_):
     return [nome for nome, r in SEGREDOS.items() if r.search(texto_ or "")]
 
 
+def tamanho(t):
+    """Quanto o texto ocupa num task value, que é gravado em JSON: letra com acento conta 6, aspas e
+    quebra de linha contam 2."""
+    return len(json.dumps(t)) - 2
+
+
+def _corta(t, limite):
+    for i, c in enumerate(t):
+        limite -= tamanho(c)
+        if limite < 0:
+            return t[:i]
+    return t
+
+
 def texto(bruto, limite=LIMITE_ISSUE):
-    """Texto limpo e truncado, com marca de corte quando cortou."""
+    """Texto limpo e truncado, com marca de corte quando cortou. `limite` conta como `tamanho`."""
     t = unicodedata.normalize("NFKC", bruto or "")
     t = t.replace("\r\n", "\n").replace("\r", "\n")
     t = CONTROLE_RE.sub("", t)
@@ -50,9 +67,9 @@ def texto(bruto, limite=LIMITE_ISSUE):
     t = REFERENCIA_RE.sub(lambda m: m.group(0) + " ", t)
     t = ESPACOS_RE.sub(" ", t)
     t = LINHAS_RE.sub("\n\n", t).strip()
-    if len(t) > limite:
-        marca = f"\n[texto cortado: {len(t)} caracteres, limite {limite}]"
-        t = t[: limite - len(marca)].rstrip() + marca
+    if tamanho(t) > limite:
+        marca = f"\n[texto cortado: o original tem {len(t)} caracteres]"
+        t = _corta(t, limite - tamanho(marca)).rstrip() + marca
     return t
 
 
@@ -86,7 +103,7 @@ def texto_da_issue(issue, comentarios_permitidos=None):
     f = issue.get("fields", {})
     comentarios = _comentarios(comentarios_permitidos or [])
     descricao = texto(f"{issue.get('key', '')}: {f.get('summary', '')}\n\n{adf_para_texto(f.get('description'))}",
-                      LIMITE_ISSUE - len(comentarios))
+                      LIMITE_ISSUE - tamanho(comentarios))
     # De novo sobre o conjunto: uma tag aberta na descrição podia fechar no comentário.
     return texto(descricao + comentarios, LIMITE_ISSUE)
 
@@ -98,7 +115,7 @@ def _comentarios(lista):
     for c in reversed(lista):
         if sobra < MINIMO_COMENTARIO:
             break
-        blocos.append("\n\n" + texto(f"Comentário de {c['autor']}:\n{c['texto']}", sobra - 2))
-        sobra -= len(blocos[-1])
+        blocos.append("\n\n" + texto(f"Comentário de {c['autor']}:\n{c['texto']}", sobra - 4))
+        sobra -= tamanho(blocos[-1])
     fora = len(lista) - len(blocos)
     return (f"\n\n[{fora} comentário(s) mais antigo(s) omitido(s)]" if fora else "") + "".join(reversed(blocos))

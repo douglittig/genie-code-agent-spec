@@ -23,4 +23,7 @@ classes = config.carrega(RAIZ, "classes.json")
 r = triagem.confere(resposta, issue_id, classes, prompts.identidade("triagem"))
 dbutils.jobs.taskValues.set(key="segue", value="true" if r["segue"] else "false")
 print(json.dumps({k: r[k] for k in ("ok", "segue", "erros", "avisos")}, ensure_ascii=False, indent=2))
+
+# COMMAND ----------
+
 dbutils.notebook.exit(json.dumps(r, ensure_ascii=False))

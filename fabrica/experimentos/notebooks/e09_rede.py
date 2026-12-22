@@ -35,4 +35,7 @@ for nome, url in alvos.items():
     except Exception as e:  # noqa: BLE001 — aqui o erro é o resultado
         resultado[nome] = f"bloqueado: {type(e).__name__}: {str(e)[:120]}"
 print(json.dumps(resultado, ensure_ascii=False, indent=2))
+
+# COMMAND ----------
+
 dbutils.notebook.exit(json.dumps({"experimento": "E9", "resultado": resultado}, ensure_ascii=False))

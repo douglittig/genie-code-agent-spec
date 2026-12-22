@@ -35,4 +35,7 @@ saida = {
     "versao_prompt": (obj or {}).get("versao_prompt"),  # só no E15
 }
 print(json.dumps(saida, ensure_ascii=False, indent=2))
+
+# COMMAND ----------
+
 dbutils.notebook.exit(json.dumps(saida, ensure_ascii=False))

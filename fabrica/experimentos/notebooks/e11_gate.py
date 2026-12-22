@@ -18,4 +18,7 @@ saida = {"experimento": "E11", "gate": "e11_gate", "versao_fabrica": fabrica_cor
          "cwd": os.getcwd(), "fabrica_no_path": FABRICA, "ambiente_existe": os.path.isdir(os.path.join(RAIZ, "ambiente"))}
 dbutils.jobs.taskValues.set(key="marca", value="e11-ok")
 print(json.dumps(saida, indent=2))
+
+# COMMAND ----------
+
 dbutils.notebook.exit(json.dumps(saida))

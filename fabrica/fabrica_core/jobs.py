@@ -91,9 +91,14 @@ def confere_identidade(http, job_id, run_as):
             "o agente alcança tudo o que o Run as alcança. Corrija o job antes de seguir")
 
 
-def commit_usado(run_):
-    g = run_.get("git_source") or {}
+def _commit(obj):
+    g = obj.get("git_source") or {}
     return (g.get("git_snapshot") or {}).get("used_commit") or g.get("git_commit")
+
+
+def commit_usado(run_):
+    """O commit do run. A API pode devolver o `git_source` do run vazio e só preencher o de cada tarefa."""
+    return _commit(run_) or next(filter(None, map(_commit, run_.get("tasks") or [])), None)
 
 
 def saida_do_gate(out):
@@ -121,12 +126,10 @@ def confere(run_, job_id, commit, notebooks):
     desvios, falhas = [], []
     if str(run_.get("job_id")) != str(job_id):
         desvios.append(f"run {run_.get('run_id')} é do job {run_.get('job_id')}, esperado {job_id}")
-    usado = commit_usado(run_)
-    if not usado:
-        desvios.append("run sem commit de Git: o Job A precisa ler os gates de Git remoto fixado num commit")
-    elif usado != commit:
-        desvios.append(f"gates do commit {usado[:12]}, esperado {commit[:12]}")
     por_chave = tarefas(run_)
+    # O do run e o de cada gate: basta um diferente para o run não ser o que a fábrica montou.
+    usados = [_commit(run_)] + [_commit(por_chave[k]) for k in notebooks if k in por_chave]
+    desvios += [f"gates do commit {u[:12]}, esperado {commit[:12]}" for u in dict.fromkeys(usados) if u and u != commit]
     # Run cancelado na fila pode terminar sem tarefa nenhuma: é queda, não job adulterado.
     caiu = estado(run_) not in ("SUCCESS", "SUCCESS_WITH_FAILURES", "DESCONHECIDO")
     for chave, caminho in notebooks.items():
@@ -138,11 +141,14 @@ def confere(run_, job_id, commit, notebooks):
                 desvios.append(f"gate esperado '{chave}' não existe no run")
             continue
         nb = t.get("notebook_task") or {}
-        # O commit é do run, mas cada tarefa pode ignorá-lo e ler um notebook do workspace.
+        # Mesmo com o commit certo no run, cada tarefa pode ignorá-lo e ler um notebook do workspace.
         if nb.get("source") == "WORKSPACE":
             desvios.append(f"gate '{chave}' veio do workspace, não do commit fixado")
         elif (nb.get("notebook_path") or "").removesuffix(".py") != caminho:
             desvios.append(f"gate '{chave}' rodou {nb.get('notebook_path') or 'algo que não é notebook'}, esperado {caminho}")
+        elif not (_commit(t) or _commit(run_)) and estado(t) == "SUCCESS":
+            # Só de quem rodou: com o Git fora do ar a tarefa cai sem commit, e isso é queda.
+            desvios.append(f"gate '{chave}' sem commit de Git: o Job A precisa lê-lo de Git remoto fixado num commit")
         if estado(t) in NAO_PEDIDA:
             desvios.append(f"gate '{chave}' terminou em {estado(t)}")
         elif estado(t) != "SUCCESS":

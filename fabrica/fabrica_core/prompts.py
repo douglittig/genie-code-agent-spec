@@ -17,8 +17,10 @@ import re
 from . import contrato
 
 PASTA = contrato.SCHEMAS.parent / "prompts"
-# Limite de um task value: 48 KiB do valor em JSON. Conta com o escape de acento, o pior caso.
-LIMITE_BYTES = 48 * 1024
+# Limite de `{{tasks.x.values.y}}`, contado no valor em JSON. Acima dele o valor é gravado, mas a tarefa
+# que o cita cai sem rodar: "exceeds the limit of 10000 characters". Não está na documentação, que só
+# fala dos 48 KiB de um task value; foi medido em runs (experimento E15).
+LIMITE_REFERENCIA = 10_000
 CAMPO_NA_UI = "{{tasks.entrada.values.prompt}}"
 _ARQUIVO = re.compile(r"versao: (\d+\.\d+\.\d+) .*\n<!--.*?-->\n(.*)", re.S)
 _CAMPO = re.compile(r"\{\{(.*?)\}\}")
@@ -50,5 +52,5 @@ def monta(nome, **valores):
     return _CAMPO.sub(lambda m: valores[m.group(1)], corpo)
 
 
-def bytes_no_task_value(texto):
+def tamanho_em_json(texto):
     return len(json.dumps(texto))
