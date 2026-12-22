@@ -1,0 +1,29 @@
+# Modelo de CI do clone privado (<repo_fabrica>), para Bitbucket Pipelines: copie para
+# bitbucket-pipelines.yml na raiz do clone. Variáveis do repositório (secured) no deployment
+# "fabrica": DATABRICKS_HOST, DATABRICKS_CLIENT_ID e DATABRICKS_CLIENT_SECRET (OAuth M2M do
+# SP do CI, o `bundle.sp_deploy` de ambiente/variaveis.json).
+image: python:3.12
+
+definitions:
+  steps:
+    - step: &testes
+        name: Testes da fábrica
+        script:
+          - cd fabrica && python -m unittest discover -s tests -t .
+
+pipelines:
+  pull-requests:
+    "**":
+      - step: *testes
+  branches:
+    main:
+      - step: *testes
+      - step:
+          name: Deploy do target fabrica
+          deployment: fabrica
+          script:
+            - curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+            - cd fabrica
+            - eval "$(python3 bundle_vars.py)"
+            - databricks bundle validate -t fabrica
+            - databricks bundle deploy -t fabrica

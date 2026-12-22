@@ -1,0 +1,56 @@
+# Bundle da fábrica: os jobs que rodam sem agente (Job B e linha de base). O Job A fica fora:
+# a tarefa Genie Code só existe na UI (handoff, D9 e E5).
+#
+# Só faz deploy do clone privado de quem adota, que tem ambiente/ (fabrica/README.md):
+#   eval "$(python3 bundle_vars.py)"      # exporta BUNDLE_VAR_* de ../ambiente/variaveis.json
+#   databricks bundle deploy -t dev       # o seu usuário, schedules pausados
+# O target `fabrica` é só do CI, a partir da main (exemplos/ci/).
+bundle:
+  name: fabrica
+
+include:
+  - resources/*.yml
+
+# ambiente/ fica fora da pasta do bundle e vai junto: os notebooks leem
+# ../ambiente/variaveis.json e ../ambiente/classes.json a partir de fabrica/notebooks/.
+sync:
+  paths:
+    - .
+    - ../ambiente
+  exclude:
+    - tests
+    - experimentos
+    - exemplos
+
+variables:
+  sp_entrega:
+    description: application ID do <sp_entrega> (run_as do target fabrica)
+  sp_deploy:
+    description: application ID do SP do CI, o único que faz deploy do target fabrica
+  node_type_id:
+    description: tipo de máquina do compute clássico (pequeno; o Job B só chama API)
+  spark_version:
+    description: versão do Databricks Runtime do compute clássico
+    default: 16.4.x-scala2.12
+  timezone:
+    description: fuso dos schedules
+    default: America/Sao_Paulo
+
+targets:
+  dev:
+    mode: development
+    default: true
+
+  fabrica:
+    mode: production
+    # Na pasta de quem faz o deploy (o SP do CI), nunca em /Workspace/Shared: lá qualquer
+    # usuário editaria o código do Job B.
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      service_principal_name: ${var.sp_entrega}
+    permissions:
+      - level: CAN_MANAGE
+        service_principal_name: ${var.sp_deploy}
+      - level: CAN_VIEW
+        service_principal_name: ${var.sp_entrega}

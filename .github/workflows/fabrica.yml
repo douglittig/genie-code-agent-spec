@@ -1,0 +1,43 @@
+name: fabrica
+
+# Testa o núcleo da fábrica (fabrica_core) e os notebooks, só com a biblioteca padrão, e
+# confere que nenhum valor real de ambiente entrou no framework.
+
+on:
+  pull_request:
+    paths:
+      - "fabrica/**"
+      - ".gitignore"
+      - ".github/workflows/fabrica.yml"
+  push:
+    branches: [main]
+    paths:
+      - "fabrica/**"
+      - ".gitignore"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # 3.12 = Python do serverless e do DBR 17; 3.10 = DBR 13 a 15, compute clássico antigo
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Testes
+        working-directory: fabrica
+        run: python -m unittest discover -s tests -t . -v
+      - name: ambiente/ não está versionado no framework (D15)
+        run: |
+          if [ -n "$(git ls-files ambiente)" ]; then
+            echo "::error::ambiente/ está versionado: valor real de ambiente só no clone privado de quem adota"
+            git ls-files ambiente
+            exit 1
+          fi

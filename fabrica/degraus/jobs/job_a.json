@@ -1,0 +1,34 @@
+{
+  "name": "fabrica-job-a",
+  "description": "Job A da fábrica (degrau 1). A tarefa Genie Code 'triagem' entra pela UI (fabrica/degraus/1-triagem.md, passo 1.4). Não edite as tarefas de notebook pela UI: elas vêm do commit fixado.",
+  "max_concurrent_runs": 3,
+  "queue": {"enabled": true},
+  "timeout_seconds": 3600,
+  "tags": {"fabrica": "job-a"},
+  "run_as": {"service_principal_name": "<application_id_sp_agente>"},
+  "git_source": {
+    "git_url": "<url_https_do_repo_fabrica>",
+    "git_provider": "<gitHub|bitbucketCloud|gitLab|azureDevOpsServices>",
+    "git_commit": "<sha_completo_do_commit_fixado>"
+  },
+  "parameters": [
+    {"name": "issue_id", "default": ""},
+    {"name": "fase", "default": "triagem"},
+    {"name": "rodada", "default": "1"}
+  ],
+  "tasks": [
+    {
+      "task_key": "entrada",
+      "notebook_task": {"notebook_path": "fabrica/notebooks/entrada", "source": "GIT"}
+    },
+    {
+      "task_key": "gate_contrato",
+      "depends_on": [{"task_key": "entrada"}],
+      "notebook_task": {
+        "notebook_path": "fabrica/notebooks/gate_contrato",
+        "source": "GIT",
+        "base_parameters": {"versao_prompt": "0.1.0"}
+      }
+    }
+  ]
+}

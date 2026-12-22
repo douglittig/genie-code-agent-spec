@@ -1,0 +1,81 @@
+import json
+import unittest
+
+from tests import base  # noqa: F401
+from fabrica_core import contrato, triagem
+
+CLASSES = {"critica": {"ativos": ["prod.financeiro.*"]}}
+
+
+def resposta(**campos):
+    obj = {"issue_id": "DADOS-12", "sinal": "sinal", "tamanho": "S", "diagnostico": "filtro errado",
+           "confianca": "alta", "ativos": ["dev.vendas.pedidos"],
+           "criterios": [{"id": "C1", "texto": "QUANDO o status for cancelado, o sistema DEVE excluir o pedido"}]}
+    obj.update(campos)
+    return json.dumps(obj, ensure_ascii=False)
+
+
+class Contrato(unittest.TestCase):
+    def test_valida_o_subconjunto(self):
+        s = contrato.carrega("triagem")
+        self.assertEqual(contrato.valida(json.loads(resposta()), s), [])
+        erros = contrato.valida({"issue_id": "x", "sinal": "talvez", "extra": 1}, s)
+        texto = " | ".join(erros)
+        for esperado in ("falta o campo 'tamanho'", "'talvez' fora de", "campo 'extra' não existe", "não casa"):
+            self.assertIn(esperado, texto)
+
+    def test_palavra_chave_desconhecida_e_erro_do_schema(self):
+        with self.assertRaises(contrato.SchemaInvalido):
+            contrato.valida({}, {"type": "object", "oneOf": []})
+
+    def test_booleano_nao_e_inteiro(self):
+        self.assertTrue(contrato.valida(True, {"type": "integer"}))
+
+    def test_resposta_que_nao_e_json_puro(self):
+        for texto, trecho in [("", "vazia"), ("```json\n{}\n```", "bloco"), ("Aqui está: {}", "texto antes"),
+                              ("{{tasks.triagem.output.response}}", "referência literal"), ('{"a": ', "JSON inválido")]:
+            obj, erros = contrato.le_resposta(texto)
+            self.assertIsNone(obj)
+            self.assertIn(trecho, erros[0])
+
+
+class GateTriagem(unittest.TestCase):
+    def test_valida_e_segue(self):
+        r = triagem.confere(resposta(), "DADOS-12", CLASSES)
+        self.assertTrue(r["ok"], r["erros"])
+        self.assertTrue(r["segue"])
+
+    def test_issue_trocada(self):
+        r = triagem.confere(resposta(issue_id="DADOS-13"), "DADOS-12", CLASSES)
+        self.assertFalse(r["ok"])
+        self.assertIn("diferente do parâmetro", r["erros"][0])
+
+    def test_s_sem_criterio_e_criterio_sem_deve(self):
+        self.assertIn("precisa de 1 a 3", " ".join(triagem.confere(resposta(criterios=[]), "DADOS-12", CLASSES)["erros"]))
+        r = triagem.confere(resposta(criterios=[{"id": "C1", "texto": "excluir cancelados"}]), "DADOS-12", CLASSES)
+        self.assertIn("sem DEVE", " ".join(r["erros"]))
+
+    def test_m_sem_criterio_passa(self):
+        r = triagem.confere(resposta(tamanho="M", criterios=[]), "DADOS-12", CLASSES)
+        self.assertTrue(r["ok"], r["erros"])
+
+    def test_ativo_critico_nao_segue(self):
+        r = triagem.confere(resposta(ativos=["prod.financeiro.razao"]), "DADOS-12", CLASSES)
+        self.assertTrue(r["ok"])
+        self.assertFalse(r["segue"])
+        self.assertEqual(r["ativos_criticos"], ["prod.financeiro.razao"])
+
+    def test_ruido_nao_segue(self):
+        r = triagem.confere(resposta(sinal="ruido", criterios=[]), "DADOS-12", CLASSES)
+        self.assertTrue(r["ok"])
+        self.assertFalse(r["segue"])
+
+    def test_comentario_marca_sugestao(self):
+        texto = triagem.comentario(triagem.confere(resposta(), "DADOS-12", CLASSES), "https://exemplo/run/1")
+        self.assertIn("sugestão", texto)
+        self.assertIn("C1:", texto)
+        self.assertIn("https://exemplo/run/1", texto)
+
+
+if __name__ == "__main__":
+    unittest.main()

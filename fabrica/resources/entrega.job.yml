@@ -1,0 +1,35 @@
+# Job B (degrau 1): lê os runs terminados do Job A, confere commit e gates (D7), comenta a
+# triagem no Jira como sugestão e grava em <catalogo_dev>.fabrica.execucoes.
+# Compute clássico, de um nó, sem agente (D10): o Git e o CI não entram na allowlist do serverless.
+# Nunca fixe pause_status aqui: em `dev` o modo development pausa; em `fabrica` roda.
+resources:
+  jobs:
+    fabrica_entrega:
+      name: fabrica-entrega
+      description: Job B da fábrica (degrau 1, triagem só leitura). Sem agente.
+      max_concurrent_runs: 1
+      timeout_seconds: 3600
+      tags:
+        fabrica: entrega
+      schedule:
+        quartz_cron_expression: "0 0/15 * * * ?"
+        timezone_id: ${var.timezone}
+      job_clusters:
+        - job_cluster_key: classico
+          new_cluster:
+            spark_version: ${var.spark_version}
+            node_type_id: ${var.node_type_id}
+            num_workers: 0
+            data_security_mode: USER_ISOLATION
+            spark_conf:
+              spark.databricks.cluster.profile: singleNode
+              spark.master: local[*]
+            custom_tags:
+              ResourceClass: SingleNode
+      tasks:
+        - task_key: entrega
+          job_cluster_key: classico
+          notebook_task:
+            notebook_path: ../notebooks/entrega.py
+            base_parameters:
+              janela_dias: "7"

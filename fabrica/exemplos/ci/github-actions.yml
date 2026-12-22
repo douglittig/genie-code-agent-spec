@@ -1,0 +1,51 @@
+# Modelo de CI do clone privado (<repo_fabrica>), para GitHub Actions: copie para
+# .github/workflows/fabrica.yml do clone. Testa em todo PR e faz o deploy do target `fabrica`
+# só depois do merge na main (degrau 0, aceite). Segredos do repositório:
+#   DATABRICKS_HOST, DATABRICKS_CLIENT_ID e DATABRICKS_CLIENT_SECRET (OAuth M2M do SP do CI,
+#   o `bundle.sp_deploy` de ambiente/variaveis.json).
+name: fabrica
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fabrica-deploy
+  cancel-in-progress: false
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - working-directory: fabrica
+        run: python -m unittest discover -s tests -t .
+
+  deploy:
+    needs: testes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: fabrica
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: databricks/setup-cli@main
+      - name: Deploy do target fabrica
+        working-directory: fabrica
+        run: |
+          eval "$(python3 bundle_vars.py)"
+          databricks bundle validate -t fabrica
+          databricks bundle deploy -t fabrica

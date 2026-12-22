@@ -1,0 +1,43 @@
+"""entrada.py — tarefa 1 do Job A: decide se o run pode chamar o agente.
+
+Roda com a identidade do agente, mas o código é fixado num commit (D7): o agente não o
+muda. Recusar aqui é barato; o que chega ao agente vira prompt.
+"""
+
+from . import config, jira, sanitiza
+
+STATUS_FECHADOS = ("done", "concluído", "concluido", "fechado", "closed", "resolvido", "resolved", "cancelado")
+
+
+def confere(issue_id, fase, issue, cfg):
+    """Lista de motivos para recusar (vazia = pode seguir)."""
+    erros = []
+    if not jira.chave_valida(issue_id):
+        return [f"issue_id inválido: {issue_id!r}"]
+    if fase not in config.FASES:
+        return [f"fase desconhecida: {fase!r} (use {', '.join(config.FASES)})"]
+    if fase not in cfg["fases_habilitadas"]:
+        erros.append(f"fase '{fase}' não está habilitada neste ambiente (fases_habilitadas: {cfg['fases_habilitadas']})")
+    projeto = cfg["jira"].get("projeto")
+    if projeto and not issue_id.startswith(projeto + "-"):
+        erros.append(f"issue {issue_id} fora do projeto {projeto}")
+    f = issue.get("fields", {})
+    label = cfg["jira"]["label_fabrica"]
+    if label not in (f.get("labels") or []):
+        erros.append(f"issue sem a label '{label}'")
+    permitidos = cfg["jira"].get("autores_permitidos") or []
+    if permitidos:
+        autor = jira.label_adicionada_por(issue, label)
+        if autor not in permitidos:
+            erros.append("a label não foi posta por um autor permitido (jira.autores_permitidos)")
+    status = ((f.get("status") or {}).get("name") or "").lower()
+    if status in STATUS_FECHADOS:
+        erros.append(f"issue com status '{status}'")
+    return erros
+
+
+def texto(issue, comentarios, cfg):
+    """Texto sanitizado para o task value `issue_texto`. Comentário só de autor permitido."""
+    permitidos = set(cfg["jira"].get("autores_permitidos") or [])
+    validos = [c for c in comentarios if c["conta"] in permitidos and not c["texto"].startswith("[fábrica")]
+    return sanitiza.texto_da_issue(issue, validos)

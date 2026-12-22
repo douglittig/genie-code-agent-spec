@@ -1,0 +1,70 @@
+"""triagem.py — gate do contrato da triagem (Job A, etapa 3; `fabrica/notebooks/gate_contrato`).
+
+Além do schema, confere o que o schema não expressa:
+  - `issue_id` igual ao do parâmetro do job (o agente não troca de issue);
+  - S com sinal precisa de 1 a 3 critérios, cada um com DEVE (formato EARS do SDD);
+  - IDs de critério sem repetição;
+  - ativo crítico (D13) não segue, seja qual for o tamanho.
+`segue` é o que o If/else do Job A lê: verdadeiro só com contrato válido, sinal e nenhum ativo crítico.
+"""
+
+import re
+
+from . import contrato, risco
+
+VERSAO = "0.1.0"
+DEVE_RE = re.compile(r"\bDEVE\b|\bSHALL\b")
+LIMITE_RESPOSTA = 4000
+
+
+def confere(resposta, issue_id, classes):
+    resultado = {"gate": "gate_contrato", "versao": VERSAO, "issue_id": issue_id, "ok": False, "segue": False,
+                 "erros": [], "avisos": [], "triagem": None, "tamanho_resposta": len(resposta or "")}
+    obj, erros = contrato.le_resposta(resposta)
+    if obj is None:
+        resultado["erros"] = erros
+        return resultado
+    erros = contrato.valida(obj, contrato.carrega("triagem"))
+    if len(resposta) > LIMITE_RESPOSTA:
+        resultado["avisos"].append(f"resposta com {len(resposta)} caracteres; o prompt pede no máximo {LIMITE_RESPOSTA}")
+    if obj.get("issue_id") != issue_id:
+        erros.append(f"issue_id da resposta ({obj.get('issue_id')}) diferente do parâmetro do job ({issue_id})")
+    crits = obj.get("criterios") or []
+    ids = [c.get("id") for c in crits if isinstance(c, dict)]
+    if len(ids) != len(set(ids)):
+        erros.append("critérios com ID repetido")
+    if obj.get("tamanho") == "S" and obj.get("sinal") == "sinal":
+        if not crits:
+            erros.append("tamanho S com sinal precisa de 1 a 3 critérios (a mini-spec do Pequeno)")
+        for c in crits:
+            if isinstance(c, dict) and not DEVE_RE.search(c.get("texto", "")):
+                erros.append(f"critério {c.get('id')} sem DEVE: use 'QUANDO …, o sistema DEVE …'")
+    criticos = risco.ativos_criticos(obj.get("ativos") or [], classes or {})
+    if criticos:
+        resultado["avisos"].append(f"ativo crítico (D13): {', '.join(criticos)}; a feature vai para o SDD interativo")
+    resultado.update(erros=erros, ok=not erros, triagem=obj, ativos_criticos=criticos,
+                     segue=not erros and obj.get("sinal") == "sinal" and not criticos,
+                     tamanho=obj.get("tamanho"), sinal=obj.get("sinal"))
+    return resultado
+
+
+def comentario(resultado, run_url=None):
+    """Texto do comentário de sugestão no Jira (degrau 1: a fábrica só sugere)."""
+    t = resultado.get("triagem") or {}
+    linhas = ["[fábrica · triagem · sugestão] Esta é uma sugestão automática; a decisão continua com o time."]
+    if not resultado.get("ok"):
+        linhas += ["A triagem não passou no contrato e foi descartada:"] + [f"- {e}" for e in resultado.get("erros", [])]
+    else:
+        linhas += [f"Classificação: {t.get('sinal')} · tamanho {t.get('tamanho')} · confiança {t.get('confianca')}",
+                   f"Diagnóstico: {t.get('diagnostico')}"]
+        if t.get("ativos"):
+            linhas.append("Ativos prováveis: " + ", ".join(t["ativos"]))
+        for c in t.get("criterios") or []:
+            linhas.append(f"{c['id']}: {c['texto']}")
+        for p in t.get("perguntas_abertas") or []:
+            linhas.append(f"Pergunta: {p}")
+        for a in resultado.get("avisos", []):
+            linhas.append(f"Aviso: {a}")
+    if run_url:
+        linhas.append(f"Run: {run_url}")
+    return "\n".join(linhas)

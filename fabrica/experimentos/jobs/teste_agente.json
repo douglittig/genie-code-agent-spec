@@ -1,0 +1,26 @@
+{
+  "name": "fabrica-teste-agente",
+  "description": "Experimentos E1, E2, E3, E7, E8, E9 e E11 (parte 1). A tarefa Genie Code 'agente' e a e02_resposta entram pela UI (fabrica/experimentos/README.md).",
+  "max_concurrent_runs": 1,
+  "run_as": {"service_principal_name": "<application_id_sp_agente>"},
+  "git_source": {
+    "git_url": "<url_https_do_repo_fabrica>",
+    "git_provider": "<gitHub|bitbucketCloud|gitLab|azureDevOpsServices>",
+    "git_commit": "<sha_completo_do_commit_do_repo_fabrica>"
+  },
+  "parameters": [{"name": "issue_id", "default": "<PROJ-1>"}],
+  "tasks": [
+    {
+      "task_key": "e11_gate",
+      "notebook_task": {"notebook_path": "fabrica/experimentos/notebooks/e11_gate", "source": "GIT"}
+    },
+    {
+      "task_key": "e09_rede",
+      "notebook_task": {
+        "notebook_path": "fabrica/experimentos/notebooks/e09_rede",
+        "source": "GIT",
+        "base_parameters": {"jira_host": "https://<site>.atlassian.net", "git_host": "<https://host_do_git>"}
+      }
+    }
+  ]
+}

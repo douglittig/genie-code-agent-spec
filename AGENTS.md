@@ -13,7 +13,8 @@ This file provides guidance to Genie Code when working with code in this reposit
 docs/                    # Referência sobre o Genie Code + estudo da fábrica agêntica
 gates/                   # pacote sdd-gates: gates do SDD por código (no Databricks, rodado de um 2º Git Folder)
 tools/                   # notebooks que sondam o ambiente do Genie Code (shell do agente, Spark, CLI, git)
-.github/                 # sync semanal das skills Databricks + CI dos gates
+fabrica/                 # fábrica agêntica (v3): núcleo, notebooks dos jobs, bundle, roteiro por degrau, experimentos
+.github/                 # sync semanal das skills Databricks + CI dos gates e da fábrica
 databricks-skills.lock   # versão e lista das skills do upstream — gerado pelo sync, não editar
 THIRD_PARTY_NOTICES.md   # créditos e licenças de terceiros (AgentSpec, TLC Spec-Driven, skills Databricks)
 assets/                  # cópias locais de referência — gitignored (links no README, seção Referências)
@@ -36,6 +37,8 @@ Cada subpasta na raiz é uma skill autocontida seguindo o padrão open Agent Ski
 3. Incluir no índice do `README.md` (o validador só avisa).
 
 Pasta nova na raiz que não é skill entra em `NON_SKILL_DIRS`, no `driver.py` do validador.
+
+> **Fábrica (`fabrica/`):** o código é genérico e todo valor real é `<placeholder>`. Quem adota roda de um clone privado, com os valores em `ambiente/`, que o `.gitignore` do framework ignora. Nunca pôr aqui host, catálogo, job, pessoa ou ID de um ambiente de verdade. O roteiro de implantação está em [`fabrica/README.md`](fabrica/README.md).
 
 O índice completo das skills, por categoria, está no **[README.md](README.md)**.
 

@@ -1,0 +1,152 @@
+# Degrau 1 · Triagem só leitura
+
+A fábrica lê a issue, classifica e comenta no Jira **como sugestão**. Ninguém muda nada por causa dela: o time triagem como antes, e a decisão humana fica gravada para comparar. É o degrau que cria o contrato usado pelos outros. Ele vem sempre primeiro (D12).
+
+```
+Jira (label "fabrica")
+  └─ automação → OAuth M2M do <sp_disparo> → jobs/run-now
+      Job A · Run as <sp_agente> · serverless · notebooks no commit fixado
+        entrada ──▶ triagem (Genie Code, UI) ──▶ gate_contrato
+         │ lê a issue, recusa ou       │ JSON da triagem     │ valida o schema, refaz as regras,
+         │ grava issue_texto           │                     │ sai com dbutils.notebook.exit(json)
+      Job B · Run as <sp_entrega> · clássico · bundle, a cada 15 min
+        lê runs novos ──▶ confere job, commit e gates (D7) ──▶ get-run-output do gate
+          ──▶ refaz a checagem ──▶ comenta no Jira [fábrica · run N] ──▶ MERGE em execucoes
+```
+
+**Pré-requisito:** o aceite do [degrau 0](0-preparacao.md#aceite). Em especial, o E1, o E2, o E9 e o E11 sem condição de parada.
+
+## 1.1 · Prompt e schema (Você)
+
+[`fabrica/prompts/triagem.md`](../prompts/triagem.md) e [`fabrica/schemas/triagem.json`](../schemas/triagem.json) já vêm do framework. Leia o prompt inteiro e troque `<git_folder_fabrica>` pelo caminho do passo 0.8. Se o E2 mostrou que a resposta precisa ir para o Volume, ajuste o prompt e o `gate_contrato` antes de seguir, subindo a versão do prompt.
+
+## 1.2 · Job A pela CLI (Você)
+
+1. Copie [`jobs/job_a.json`](jobs/job_a.json) para uma pasta fora do repo.
+2. Preencha:
+   - `run_as`: o `<sp_agente>`.
+   - `git_source`: a URL do `<repo_fabrica>`, o provedor e o **SHA completo** do commit da `main` que contém o `ambiente/` do passo 0.2. Use o SHA, não a branch nem a tag (D7).
+3. Crie o job e anote o ID que a CLI devolve:
+   ```bash
+   databricks jobs create --json @/caminho/fora/do/repo/job_a.json     # devolve {"job_id": ...}
+   ```
+
+`max_concurrent_runs` com fila substitui a checagem de run duplicado na entrada. Dois runs da mesma issue geram dois comentários, cada um com a marca do seu run. O Job B grava os dois, e quem compara a triagem usa o último.
+
+## 1.3 · `job_a` em `variaveis.json` (Você, por PR)
+
+O commit que o Job A fixa não tem como conter o próprio SHA, nem o ID de um job que ainda não existia. Por isso o bloco `job_a` é preenchido num commit seguinte:
+
+```json
+"job_a": {"id": "<job_id do passo 1.2>", "commit": "<SHA fixado no passo 1.2>"}
+```
+
+Esse valor só o Job B lê: o run do Job A continua no commit antigo, e está certo. Abra o PR no `<repo_fabrica>` e mescle com revisão humana. O CI faz o deploy do Job B com o valor novo.
+
+**Ao trocar o commit do Job A** (framework atualizado, prompt novo, correção):
+1. Mescle a mudança.
+2. Atualize o `git_commit` do Job A (UI ou `databricks jobs reset`).
+3. Abra outro PR com `job_a.commit` = o SHA novo.
+
+Até esse PR entrar, o Job B **para** os runs do commit novo com "gates do commit X, esperado Y". Esse é o comportamento certo.
+
+## 1.4 · Tarefa Genie Code pela UI (Você)
+
+No Job A, pela UI:
+
+1. **+ Add task**, tipo **Genie Code**, nome `triagem`, dependendo de `entrada`.
+2. No campo de prompt, cole o `fabrica/prompts/triagem.md` a partir da linha depois do comentário. A versão está no cabeçalho.
+3. Na tarefa `gate_contrato`, troque a dependência de `entrada` para `triagem`.
+4. Ainda no `gate_contrato`, acrescente o parâmetro `resposta` = `{{tasks.triagem.output.response}}`.
+5. Confira se o parâmetro `versao_prompt` do `gate_contrato` é igual ao cabeçalho do prompt colado.
+6. Confira as configurações do job:
+   - *Run as* `<sp_agente>`;
+   - compute serverless;
+   - as tarefas de notebook com a origem Git no commit fixado.
+
+Não mude as tarefas de notebook pela UI. O que vale é o JSON do passo 1.2 e o commit.
+
+## 1.5 · Permissões do Job A (Admin)
+
+```bash
+databricks jobs update-permissions <job_a_id> --json '{"access_control_list": [
+  {"service_principal_name": "<application_id_sp_disparo>", "permission_level": "CAN_MANAGE_RUN"},
+  {"service_principal_name": "<application_id_sp_entrega>", "permission_level": "CAN_VIEW"}]}'
+databricks jobs get-permissions <job_a_id>
+```
+
+O `<sp_agente>` não pode aparecer nesta lista (seção 3). Quem edita o Job A pode trocar o commit e o prompt, então essa permissão vai só para quem administra a fábrica.
+
+## 1.6 · Primeiro run à mão (Você)
+
+Numa issue de teste com a label `fabrica`, posta por alguém de `jira.autores_permitidos`:
+
+```bash
+databricks jobs run-now --json '{"job_id": <job_a_id>, "job_parameters": {"issue_id": "<PROJ-1>", "fase": "triagem"}}'
+```
+
+Confira no run:
+- **`entrada`:** a saída tem `"ok": true`. Sem a label, ou com a label posta por outra pessoa, a tarefa falha e o agente não roda.
+- **`triagem`:** a conversa mostra o JSON e nenhuma ação fora do pedido.
+- **`gate_contrato`:** a saída tem `ok`, `segue` e `erros`.
+
+Em seguida, rode o Job B em `dev` com a sua identidade:
+
+```bash
+cd fabrica && eval "$(python3 bundle_vars.py)" && databricks bundle run fabrica_entrega -t dev
+```
+
+Confira o comentário na issue, que começa com `[fábrica · run N]`, e as linhas em `execucoes`:
+
+```sql
+SELECT etapa, resultado, contrato_valido, tamanho, erro, versao_prompt, versao_gates
+FROM <catalogo_dev>.fabrica.execucoes WHERE job_run_id = '<run_id>' ORDER BY etapa;
+```
+
+Rode o Job B de novo. Ele não deve comentar nem gravar nada novo, pela idempotência.
+
+**Teste o que precisa parar:**
+- Uma issue sem a label: para na `entrada`.
+- Um run do Job A com o `git_commit` trocado para outro SHA: o Job B para com "gates do commit…".
+- Um run em que você apaga a tarefa `gate_contrato` de uma cópia do job: o Job B para com "gate esperado".
+
+## 1.7 · Disparo pelo Jira (Admin do Jira)
+
+Crie uma regra de automação no projeto `<PROJ>`:
+
+1. **Gatilho:** campo `labels` alterado. **Condição:** a label `fabrica` foi adicionada.
+2. **Ação, Send web request:**
+   - `POST https://<workspace>/oidc/v1/token`;
+   - corpo `grant_type=client_credentials&scope=all-apis`, `Content-Type: application/x-www-form-urlencoded`;
+   - cabeçalho `Authorization: Basic <base64 de client_id:client_secret do sp_disparo>`, marcado como oculto;
+   - ligue "aguardar a resposta".
+3. **Ação, Send web request:**
+   - `POST https://<workspace>/api/2.2/jobs/run-now`;
+   - cabeçalho `Authorization: Bearer {{webResponse.body.access_token}}`;
+   - corpo `{"job_id": <job_a_id>, "job_parameters": {"issue_id": "{{issue.key}}", "fase": "triagem"}}`.
+
+O segredo M2M do `<sp_disparo>` fica só na regra. Anote a data de rotação em `ambiente/decisoes.md`. O `<sp_disparo>` só tem `CAN_MANAGE_RUN` no Job A: com esse segredo, dá para disparar o job e mais nada.
+
+## 1.8 · Deploy do Job B no target `fabrica` (CI)
+
+Com `job_a` preenchido e mesclado, o CI faz o deploy. O Job B passa a rodar a cada 15 minutos como `<sp_entrega>`. Confira na UI:
+- o *Run as* é o `<sp_entrega>`;
+- o schedule não está pausado;
+- o caminho dos notebooks fica na pasta do SP do CI, não em `/Workspace/Shared`.
+
+## Aceite (proposto)
+
+- [ ] 20 issues reais triadas.
+- [ ] JSON válido em pelo menos 19: `contrato_valido` em `execucoes`.
+- [ ] Custo de cada triagem medido (E4).
+- [ ] `sinal` e `tamanho` comparados com a triagem humana nas 20, com as divergências em `ambiente/decisoes.md`.
+- [ ] `system.access.audit` e `DESCRIBE HISTORY`, filtrados por `<sp_agente>`, sem escrita fora do sandbox e sem nenhum `GRANT` feito por ele.
+- [ ] Nenhum comentário duplicado e nenhum run parado sem motivo em `execucoes.erro`.
+
+```sql
+SELECT count(*) AS triagens, sum(CASE WHEN contrato_valido THEN 1 ELSE 0 END) AS json_valido,
+       sum(CASE WHEN resultado = 'parado' THEN 1 ELSE 0 END) AS parados
+FROM <catalogo_dev>.fabrica.execucoes WHERE etapa = 'entrega' AND fase = 'triagem';
+```
+
+Próximo: a ordem dos degraus 2, 3, 4 e S sai da linha de base (D12). Eles ficam no handoff até os experimentos voltarem.
