@@ -11,7 +11,7 @@ Trilha de estudo da ideia #29 do banco de ideias, o desafio de estudo para 2027.
 
 **Por onde começar:** o [roteiro](roteiro.md) diz a ordem, quando parar e o que estudar antes de cada etapa.
 
-**Qual vale:** para o desenho e as decisões, o handoff. Os boards, os PDFs e o esboço são de antes de 21/12 e ainda mostram só o tamanho Pequeno (no esboço, S e M) seguindo pela fábrica. A decisão atual é que todos os tamanhos seguem, com paradas humanas por fase (handoff, seção 3.1, D5 e D14 a D16).
+**Qual vale:** para o desenho e as decisões, o handoff. O board executivo e o PDF dele foram alinhados ao handoff em 22/12. O esboço é de antes de 21/12 e ainda mostra só S e M seguindo pela fábrica. A visão executiva já traz todos os tamanhos, mas tem detalhes antigos (1º experimento, nome do degrau 0, caminho dos gates). A decisão atual é que todos os tamanhos seguem, com paradas humanas por fase (handoff, seção 3.1, D5 e D14 a D16).
 
 | Arquivo | Para quê |
 |---|---|
@@ -20,7 +20,7 @@ Trilha de estudo da ideia #29 do banco de ideias, o desafio de estudo para 2027.
 | [guia-convergencias.md](guia-convergencias.md) | As 13 convergências entre Factory (com Dex Horthy, hoje na Factory), Warp, GitHub, OpenAI e Anthropic, com as divergências e o viés das fontes |
 | [board-fabrica-agentica-fundamentos.excalidraw](board-fabrica-agentica-fundamentos.excalidraw) · [PDF](board-fabrica-agentica-fundamentos.pdf) | Board de estudo só com a teoria: definição, mapa e detalhe das 13 convergências, divergências e viés. O PDF tem uma página por seção do board, para ler sem abrir o Excalidraw |
 | [visao-executiva.md](visao-executiva.md) | Uma página para liderança técnica: tese, 5 princípios, arquitetura no Databricks, maturidade das peças, linha de base e PoC em degraus, riscos, métricas, construir × comprar e próximo passo |
-| [board-fabrica-agentica-executivo.excalidraw](board-fabrica-agentica-executivo.excalidraw) · [PDF](board-fabrica-agentica-executivo.pdf) | A visão executiva em board (18/12): pré-requisitos, SDD e as 8 estações. O PDF tem uma página por seção do board, para ler sem abrir o Excalidraw |
+| [board-fabrica-agentica-executivo.excalidraw](board-fabrica-agentica-executivo.excalidraw) · [PDF](board-fabrica-agentica-executivo.pdf) | A visão executiva em board (18/12; alinhada ao handoff em 22/12): pré-requisitos, SDD e as 8 estações. O PDF tem uma página por seção do board, para ler sem abrir o Excalidraw |
 | [handoff-genie-code.md](handoff-genie-code.md) | Guia para construir a fábrica num workspace Databricks com Genie Code CLI e UI: regras R1–R13, decisões D1–D16, os quatro tamanhos com suas fases e paradas humanas, 4 service principals (5 com o degrau S), experimentos E1–E14 com condição de parada, linha de base por etapa, degraus 0–4 e S (revisor em sombra) com aceite, três fases (à mão, sombra, automatizado) e matriz de 30 dias, schemas, prompts-modelo, segurança. O código nasce neste repo, em `fabrica/`, e roda de um clone privado com os valores reais em `ambiente/` (D15) |
 | [esboco-databricks.md](esboco-databricks.md) | O esboço v2 da fábrica no Databricks, revisado pelo guia: peças, fluxo, score de risco, PoC em degraus e riscos a testar |
 | [sdlc-ai-native-por-onde-comecar.md](sdlc-ai-native-por-onde-comecar.md) | Síntese do artigo da Anthropic de 17/12, par do *AI-native SDLC playbook*: pré-requisitos, meta de velocidade × qualidade, 3 classes de risco, achar o gargalo, piloto em modo sombra, matriz de 30 dias, e o encaixe de cada ponto na fábrica |
