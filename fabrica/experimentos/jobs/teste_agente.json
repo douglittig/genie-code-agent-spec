@@ -9,13 +9,39 @@
     "git_commit": "<sha_completo_do_commit_do_repo_fabrica>"
   },
   "parameters": [{"name": "issue_id", "default": "<PROJ-1>"}],
+  "job_clusters": [
+    {
+      "job_cluster_key": "classico",
+      "new_cluster": {
+        "spark_version": "<spark_version, ex.: 16.4.x-scala2.12>",
+        "node_type_id": "<node_type_id pequeno da sua nuvem>",
+        "num_workers": 0,
+        "data_security_mode": "USER_ISOLATION",
+        "spark_conf": {"spark.databricks.cluster.profile": "singleNode", "spark.master": "local[*]"},
+        "custom_tags": {"ResourceClass": "SingleNode"}
+      }
+    },
+    {
+      "job_cluster_key": "classico_gate",
+      "new_cluster": {
+        "spark_version": "<spark_version, ex.: 16.4.x-scala2.12>",
+        "node_type_id": "<node_type_id pequeno da sua nuvem>",
+        "num_workers": 0,
+        "data_security_mode": "USER_ISOLATION",
+        "spark_conf": {"spark.databricks.cluster.profile": "singleNode", "spark.master": "local[*]"},
+        "custom_tags": {"ResourceClass": "SingleNode"}
+      }
+    }
+  ],
   "tasks": [
     {
       "task_key": "e11_gate",
+      "job_cluster_key": "classico_gate",
       "notebook_task": {"notebook_path": "fabrica/experimentos/notebooks/e11_gate", "source": "GIT"}
     },
     {
       "task_key": "e09_rede",
+      "job_cluster_key": "classico",
       "notebook_task": {
         "notebook_path": "fabrica/experimentos/notebooks/e09_rede",
         "source": "GIT",

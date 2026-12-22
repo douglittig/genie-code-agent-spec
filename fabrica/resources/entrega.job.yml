@@ -1,6 +1,8 @@
 # Job B (degrau 1): lê os runs terminados do Job A, confere commit e gates (D7), comenta a
 # triagem no Jira como sugestão e grava em <catalogo_dev>.fabrica.execucoes.
-# Compute clássico, de um nó, sem agente (D10): o Git e o CI não entram na allowlist do serverless.
+# Compute clássico, de um nó, como toda a fábrica (D10). Cada ronda sobe um cluster, mesmo sem run
+# novo: por isso é de hora em hora, em dia útil. Nada se perde fora desse horário, porque a ronda
+# olha os últimos `janela_dias`; com pressa, rode à mão. A janela tem de cobrir feriado e fim de semana.
 # Nunca fixe pause_status aqui: em `dev` o modo development pausa; em `fabrica` roda.
 resources:
   jobs:
@@ -12,7 +14,7 @@ resources:
       tags:
         fabrica: entrega
       schedule:
-        quartz_cron_expression: "0 0/15 * * * ?"
+        quartz_cron_expression: "0 0 8-18 ? * MON-FRI"
         timezone_id: ${var.timezone}
       job_clusters:
         - job_cluster_key: classico

@@ -1,6 +1,6 @@
 {
   "name": "fabrica-job-a",
-  "description": "Job A da fábrica (degrau 1). A tarefa Genie Code 'triagem' entra pela UI (fabrica/degraus/1-triagem.md, passo 1.4). Não edite as tarefas de notebook pela UI: elas vêm do commit fixado.",
+  "description": "Job A da fábrica (degrau 1). A tarefa Genie Code 'triagem' entra pela UI (fabrica/degraus/1-triagem.md, passo 1.4). Não edite as tarefas de notebook pela UI: elas vêm do commit fixado. O gate nunca divide cluster com o agente.",
   "max_concurrent_runs": 3,
   "queue": {"enabled": true},
   "timeout_seconds": 3600,
@@ -16,13 +16,39 @@
     {"name": "fase", "default": "triagem"},
     {"name": "rodada", "default": "1"}
   ],
+  "job_clusters": [
+    {
+      "job_cluster_key": "classico",
+      "new_cluster": {
+        "spark_version": "<spark_version, ex.: 16.4.x-scala2.12>",
+        "node_type_id": "<node_type_id pequeno da sua nuvem>",
+        "num_workers": 0,
+        "data_security_mode": "USER_ISOLATION",
+        "spark_conf": {"spark.databricks.cluster.profile": "singleNode", "spark.master": "local[*]"},
+        "custom_tags": {"ResourceClass": "SingleNode"}
+      }
+    },
+    {
+      "job_cluster_key": "classico_gate",
+      "new_cluster": {
+        "spark_version": "<spark_version, ex.: 16.4.x-scala2.12>",
+        "node_type_id": "<node_type_id pequeno da sua nuvem>",
+        "num_workers": 0,
+        "data_security_mode": "USER_ISOLATION",
+        "spark_conf": {"spark.databricks.cluster.profile": "singleNode", "spark.master": "local[*]"},
+        "custom_tags": {"ResourceClass": "SingleNode"}
+      }
+    }
+  ],
   "tasks": [
     {
       "task_key": "entrada",
+      "job_cluster_key": "classico",
       "notebook_task": {"notebook_path": "fabrica/notebooks/entrada", "source": "GIT"}
     },
     {
       "task_key": "gate_contrato",
+      "job_cluster_key": "classico_gate",
       "depends_on": [{"task_key": "entrada"}],
       "notebook_task": {
         "notebook_path": "fabrica/notebooks/gate_contrato",

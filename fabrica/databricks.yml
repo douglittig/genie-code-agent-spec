@@ -28,7 +28,7 @@ variables:
   sp_deploy:
     description: application ID do SP do CI, o único que faz deploy do target fabrica
   node_type_id:
-    description: tipo de máquina do compute clássico (pequeno; o Job B só chama API)
+    description: tipo de máquina do compute clássico (pequeno; os jobs só chamam API)
   spark_version:
     description: versão do Databricks Runtime do compute clássico
     default: 16.4.x-scala2.12

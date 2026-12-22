@@ -5,11 +5,11 @@ A fábrica lê a issue, classifica e comenta no Jira **como sugestão**. Ningué
 ```
 Jira (label "fabrica")
   └─ automação → OAuth M2M do <sp_disparo> → jobs/run-now
-      Job A · Run as <sp_agente> · serverless · notebooks no commit fixado
+      Job A · Run as <sp_agente> · clássico · notebooks no commit fixado
         entrada ──▶ triagem (Genie Code, UI) ──▶ gate_contrato
          │ lê a issue, recusa ou       │ JSON da triagem     │ valida o schema, refaz as regras,
          │ grava issue_texto           │                     │ sai com dbutils.notebook.exit(json)
-      Job B · Run as <sp_entrega> · clássico · bundle, a cada 15 min
+      Job B · Run as <sp_entrega> · clássico · bundle, de hora em hora (8h–18h, seg–sex)
         lê runs novos ──▶ confere job, commit e gates (D7) ──▶ get-run-output do gate
           ──▶ refaz a checagem ──▶ comenta no Jira [fábrica · run N] ──▶ MERGE em execucoes
 ```
@@ -26,10 +26,13 @@ Jira (label "fabrica")
 2. Preencha:
    - `run_as`: o `<sp_agente>`.
    - `git_source`: a URL do `<repo_fabrica>`, o provedor e o **SHA completo** do commit da `main` que contém o `ambiente/` do passo 0.2. Use o SHA, não a branch nem a tag (D7).
+   - `job_clusters`: a máquina e a versão do runtime, as mesmas do bloco `bundle` de `variaveis.json`, nos dois clusters.
 3. Crie o job e anote o ID que a CLI devolve:
    ```bash
    databricks jobs create --json @/caminho/fora/do/repo/job_a.json     # devolve {"job_id": ...}
    ```
+
+**Por que dois clusters:** tarefas no mesmo job cluster rodam na mesma máquina. O gate decide se o agente pode seguir, então ele roda no `classico_gate`, um cluster novo que o agente nunca tocou. Custa uma subida de cluster a mais por run. Em troca, nenhum cluster fica ligado à toa enquanto o agente pensa.
 
 `max_concurrent_runs` com fila substitui a checagem de run duplicado na entrada. Dois runs da mesma issue geram dois comentários, cada um com a marca do seu run. O Job B grava os dois, e quem compara a triagem usa o último.
 
@@ -54,14 +57,14 @@ Até esse PR entrar, o Job B **para** os runs do commit novo com "gates do commi
 
 No Job A, pela UI:
 
-1. **+ Add task**, tipo **Genie Code**, nome `triagem`, dependendo de `entrada`.
+1. **+ Add task**, tipo **Genie Code**, nome `triagem`, dependendo de `entrada`. Se a UI mostrar um campo de compute, escolha `classico`, **nunca** `classico_gate`. Se não mostrar, siga: quem escolhe é o Databricks, e o E1 já anotou qual.
 2. No campo de prompt, cole o `fabrica/prompts/triagem.md` a partir da linha depois do comentário. A versão está no cabeçalho.
 3. Na tarefa `gate_contrato`, troque a dependência de `entrada` para `triagem`.
 4. Ainda no `gate_contrato`, acrescente o parâmetro `resposta` = `{{tasks.triagem.output.response}}`.
 5. Confira se o parâmetro `versao_prompt` do `gate_contrato` é igual ao cabeçalho do prompt colado.
 6. Confira as configurações do job:
    - *Run as* `<sp_agente>`;
-   - compute serverless;
+   - `entrada` no cluster `classico` e `gate_contrato` sozinho no `classico_gate`;
    - as tarefas de notebook com a origem Git no commit fixado.
 
 Não mude as tarefas de notebook pela UI. O que vale é o JSON do passo 1.2 e o commit.
@@ -129,7 +132,11 @@ O segredo M2M do `<sp_disparo>` fica só na regra. Anote a data de rotação em 
 
 ## 1.8 · Deploy do Job B no target `fabrica` (CI)
 
-Com `job_a` preenchido e mesclado, o CI faz o deploy. O Job B passa a rodar a cada 15 minutos como `<sp_entrega>`. Confira na UI:
+Com `job_a` preenchido e mesclado, o CI faz o deploy. O Job B passa a rodar de hora em hora, das 8h às 18h, de segunda a sexta, como `<sp_entrega>`.
+
+O Job A não avisa quando termina, porque o agente não pode ter permissão em job nenhum. Por isso o Job B faz ronda: sobe um cluster, procura resultado novo, publica e desliga. O comentário demora até 1 hora no horário comercial. O que terminar à noite ou no fim de semana sai na ronda seguinte, porque cada uma olha os últimos 7 dias. Com pressa, use **Run now**. Para mudar o horário, edite o `schedule` em `resources/entrega.job.yml`: cada ronda é um cluster que sobe.
+
+Confira na UI:
 - o *Run as* é o `<sp_entrega>`;
 - o schedule não está pausado;
 - o caminho dos notebooks fica na pasta do SP do CI, não em `/Workspace/Shared`.

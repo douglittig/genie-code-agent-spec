@@ -82,6 +82,32 @@ class Exemplos(unittest.TestCase):
         self.assertIn("/ambiente/", ignorado)
 
 
+class Compute(unittest.TestCase):
+    """D10: todo job em cluster clássico, e o gate num cluster que o agente nunca usa. Tarefa de
+    notebook sem `job_cluster_key` roda em serverless sem avisar."""
+
+    def test_tarefas_dos_json_em_job_cluster(self):
+        for arq in [FABRICA / "degraus" / "jobs" / "job_a.json", *(FABRICA / "experimentos" / "jobs").glob("*.json")]:
+            job = json.loads(arq.read_text(encoding="utf-8"))
+            clusters = {c["job_cluster_key"] for c in job["job_clusters"]}
+            self.assertNotIn("environments", job, arq.name)
+            for t in job["tasks"]:
+                self.assertIn(t.get("job_cluster_key"), clusters, f"{arq.name}: {t['task_key']}")
+
+    def test_gate_do_job_a_nao_divide_cluster(self):
+        job = json.loads((FABRICA / "degraus" / "jobs" / "job_a.json").read_text(encoding="utf-8"))
+        usa = {t["task_key"]: t["job_cluster_key"] for t in job["tasks"]}
+        self.assertEqual([k for k, c in usa.items() if c == usa["gate_contrato"]], ["gate_contrato"])
+
+    def test_jobs_do_bundle_em_job_cluster(self):
+        # Sem YAML na biblioteca padrão: conta as tarefas e as que apontam para o cluster do job.
+        for arq in (FABRICA / "resources").glob("*.job.yml"):
+            texto = arq.read_text(encoding="utf-8")
+            tarefas = len(re.findall(r"^\s+- task_key:", texto, re.M))
+            em_cluster = len(re.findall(r"^\s+job_cluster_key: classico$", texto, re.M))
+            self.assertTrue(tarefas and tarefas == em_cluster, arq.name)
+
+
 class Sql(unittest.TestCase):
     def test_ddl_do_roteiro_bate_com_o_codigo(self):
         from fabrica_core import execucoes, linha_base
