@@ -253,7 +253,6 @@ databricks repos create <url_do_repo_fabrica> <provedor_cli> --path /Workspace/<
 databricks repos update <repo_id> --branch main
 # Leitura para os SPs que usam cada pasta:
 databricks repos update-permissions <repo_id_fabrica> --json '{"access_control_list": [
-  {"service_principal_name": "<application_id_sp_agente>", "permission_level": "CAN_READ"},
   {"service_principal_name": "<application_id_sp_entrega>", "permission_level": "CAN_READ"}]}'
 databricks repos update-permissions <repo_id_sdd_gates> --json '{"access_control_list": [
   {"service_principal_name": "<application_id_sp_agente>", "permission_level": "CAN_READ"}]}'
@@ -261,7 +260,7 @@ databricks repos update-permissions <repo_id_sdd_gates> --json '{"access_control
 
 O Git Folder não se atualiza sozinho. Depois de cada merge na `main`, repita o `databricks repos update <repo_id> --branch main` nas duas pastas.
 
-O Job A não usa o Git Folder: ele lê o commit fixado. A pasta serve para o prompt citar o schema (`<git_folder_fabrica>/fabrica/schemas/…`) e para os jobs de teste do `<sp_entrega>`.
+O Job A não usa o Git Folder: os notebooks, o prompt e o schema vêm do commit fixado. A pasta `fabrica` só serve aos jobs de teste do `<sp_entrega>`, e por isso o `<sp_agente>` não a lê.
 
 ## 0.9 · Experimentos (Você)
 
@@ -285,6 +284,12 @@ Siga o [kit de experimentos](../experimentos/README.md). No degrau 0, rode E1, E
 
 O Job B (`fabrica-entrega`) sobe nesse mesmo deploy, **pausado**: o Job A ainda não existe. Ele é ligado no degrau 1, passo 1.8.
 
+**O que entra na conta:** os PRs **mesclados** nos últimos `janela_dias` (90) e as issues que eles citam, criadas quando for. A issue que ainda não terminou não aparece: se o time tem muitas paradas, conte-as à parte. Antes de usar os números, olhe na saída do run:
+- `fracao_pr_sem_chave`: o que ficou fora do ponta a ponta. Quanto maior, menos o número fala do time todo.
+- `issues_nao_achadas`: chaves citadas em PR que não estão na view `issues`. Muitas, a extração não traz as issues antigas.
+- `issues_com_historico_cortado`: nessas, o início da construção pode estar errado.
+- `plan_itens`, `build_itens` e os outros: quantos itens cada mediana resume.
+
 A saída do run traz também `fracao_reverts`, a fração de PRs que desfazem outro. É o ponto de partida da meta de qualidade. Só conta o revert feito pelo botão do GitHub ou do Bitbucket; o que o time desfaz à mão fica de fora, e isso vai anotado junto.
 
 A linha de base mede Plan, Build, Review e o ponta a ponta. Para cada etapa que ela não lê, anote em `ambiente/decisoes.md` de onde vem o número e quem o mede:
@@ -302,7 +307,8 @@ A linha de base mede Plan, Build, Review e o ponta a ponta. Para cada etapa que 
 - Um engenheiro sênior e o dono do controle escrevem `ambiente/classes.json` (D13), a partir de mudanças recentes, com a justificativa.
 - O dono do controle e o tech lead escrevem `ambiente/aprovadores.json` (D14).
 - O tech lead escreve `ambiente/REVIEW.md`.
-- Monte o eval set inicial em `ambiente/evals/`, com pelo menos 10 casos tirados de incidentes, reverts e bugs que passaram no review. Cada caso é confirmado por quem conhece o código. O executor dos evals chega com o degrau 3, e o caso já serve como gabarito para a triagem.
+- Monte o eval set da triagem em `ambiente/evals/triagem/`, com 10 issues encerradas e a decisão de duas pessoas (degrau 1, passo 1.0). Dá para fazer antes de tudo isto: não depende de infraestrutura.
+- Guarde em `ambiente/evals/` os incidentes, reverts e bugs que passaram no review, cada um confirmado por quem conhece o código. São os casos do degrau 3, que ainda não tem quem os execute.
 
 ## Se der erro
 
@@ -322,7 +328,7 @@ A linha de base mede Plan, Build, Review e o ponta a ponta. Para cada etapa que 
 
 ## Aceite
 
-- [ ] E1, E2, E3, E7, E8, E9, E10, E11 e E12 registrados em `ambiente/experimentos.md`, com evidência.
+- [ ] E1, E2, E3, E7, E8, E9, E10, E11, E12 e E15 registrados em `ambiente/experimentos.md`, com evidência.
 - [ ] Nenhuma condição de parada aberta.
 - [ ] O aviso de falha chegou em `bundle.aviso_email` (passo 0.10).
 - [ ] As consultas de conferência do `0_issues.sql`: nenhuma issue repetida, e `historico_completo` verdadeiro nas issues com a label.

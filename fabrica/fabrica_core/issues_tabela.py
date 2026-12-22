@@ -85,6 +85,14 @@ def uma(spark, tabela, issue_id):
     return linhas[0] if linhas else None
 
 
+def por_chaves(spark, tabela, chaves):
+    """As linhas dessas issues, sem olhar a data de criação. A lista vai num texto só, separado por
+    vírgula, que a chave não tem: parâmetro de tipo ARRAY depende da versão do Spark."""
+    if not chaves:
+        return []
+    return le(spark, tabela, "array_contains(split(:chaves, ','), issue_id)", {"chaves": ",".join(chaves)})
+
+
 def ultima_novidade(spark, tabela, prefixo):
     """Epoch (ms) da criação, mudança ou comentário mais recente no projeto, ou None sem issue."""
     r = spark.sql("SELECT unix_millis(max(greatest(criada_em, array_max(historico.quando), array_max(comentarios.criado_em)))) "

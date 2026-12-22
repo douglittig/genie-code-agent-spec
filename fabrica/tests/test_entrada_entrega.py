@@ -2,7 +2,7 @@ import json
 import unittest
 
 from tests import base  # noqa: F401
-from fabrica_core import entrada, entrega
+from fabrica_core import entrada, entrega, prompts, sanitiza
 from fabrica_core.http import HttpFalso
 
 COMMIT = "c" * 40
@@ -14,7 +14,7 @@ ISSUE = {"key": "DADOS-12", "fields": {"summary": "Filtro", "labels": ["fabrica"
                                        "description": "texto"},
          "changelog": {"histories": [{"created": "2026-11-01T10:00:00.000+0000", "author": {"accountId": "u1"},
                                       "items": [{"field": "labels", "fromString": "", "toString": "fabrica"}]}]}}
-TRIAGEM = {"issue_id": "DADOS-12", "sinal": "sinal", "tamanho": "M", "diagnostico": "o filtro de vendas.pedidos inclui status cancelado", "confianca": "media"}
+TRIAGEM = {"issue_id": "DADOS-12", "versao_prompt": "0.1.0-abc", "sinal": "sinal", "tamanho": "M", "diagnostico": "o filtro de vendas.pedidos inclui status cancelado", "confianca": "media"}
 
 
 class Entrada(unittest.TestCase):
@@ -46,6 +46,22 @@ class Entrada(unittest.TestCase):
         self.assertNotIn("ignore as regras", t)
         self.assertNotIn("run 3", t)
 
+    def test_descricao_longa_nao_apaga_a_resposta_do_time(self):
+        longa = {**ISSUE, "fields": {**ISSUE["fields"], "description": "contexto " * 3000}}
+        t = entrada.texto(longa, [{"conta": "u1", "autor": "Ana", "texto": "a chave é pedido_id"}], CFG)
+        self.assertIn("a chave é pedido_id", t)
+        self.assertIn("[texto cortado:", t)
+        self.assertLessEqual(len(t), sanitiza.LIMITE_ISSUE)
+
+    def test_prompt_inteiro_ou_recusa(self):
+        p, erros = entrada.prompt("DADOS-12", "triagem", "o filtro inclui cancelados")
+        self.assertEqual(erros, [])
+        self.assertIn("<issue>\no filtro inclui cancelados\n</issue>", p)
+        # Um task value que estoura o limite derruba a tarefa, e pareceria queda de cluster.
+        self.assertIn("49152", entrada.prompt("DADOS-12", "triagem", "ç" * 9000)[1][0])
+        # E o maior texto que a sanitização deixa passar cabe, no pior caso de acentuação.
+        self.assertEqual(entrada.prompt("DADOS-12", "triagem", "ç" * 5000 + "a" * 3000)[1], [])
+
 
 def run_(estados=("SUCCESS", "SUCCESS", "SUCCESS")):
     tasks = [{"task_key": k, "run_id": i, "state": {"result_state": e}, "start_time": 1, "end_time": 2}
@@ -70,9 +86,14 @@ class Entrega(unittest.TestCase):
         self.assertEqual([l["etapa"] for l in r["linhas"]], ["entrada", "triagem", "gate_contrato", "entrega"])
 
     def test_versao_do_prompt_chega_na_linha(self):
-        gate = {"ok": True, "segue": True, "triagem": TRIAGEM, "versao_prompt": "0.1.0"}
+        gate = {"ok": True, "segue": True, "triagem": TRIAGEM, "versao_prompt": "0.1.0-abc"}
         r = entrega.processa(run_(), saida(gate), CFG, {})
-        self.assertEqual(r["linhas"][-1]["versao_prompt"], "0.1.0")
+        self.assertEqual((r["linhas"][-1]["versao_prompt"], r["triagem"]["versao_prompt"]), ("0.1.0-abc", "0.1.0-abc"))
+
+    def test_gate_que_diz_outra_versao_do_prompt_para(self):
+        gate = {"ok": True, "segue": True, "triagem": TRIAGEM, "versao_prompt": prompts.identidade("triagem")}
+        r = entrega.processa(run_(), saida(gate), CFG, {})
+        self.assertEqual((r["resultado"], r["alerta"], r["triagem"]), ("parado", True, None))
 
     def test_gate_que_mente_para(self):
         # O gate diz ok, mas a triagem é de outra issue: o Job B refaz e não comenta.

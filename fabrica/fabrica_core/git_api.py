@@ -8,12 +8,19 @@ Outro provedor (GitLab, Azure DevOps) entra como mais uma classe com os mesmos m
 
 import re
 
-CHAVE_EM_TEXTO_RE = re.compile(r"\b([A-Z][A-Z0-9]+-[0-9]+)\b")
+LIMITE_PRS = 2000
 
 
-def chaves_de_issue(pr):
-    """Chaves de issue no título ou na branch do PR (meta de velocidade, degrau 0)."""
-    return sorted(set(CHAVE_EM_TEXTO_RE.findall(f"{pr.get('titulo', '')} {pr.get('branch', '')}")))
+def chaves_de_issue(pr, projeto):
+    """Chaves de issue do projeto no título ou na branch do PR (meta de velocidade, degrau 0). Só do
+    projeto: `UTF-8` e `ISO-8601` têm a mesma cara. Em branch, a chave costuma vir em minúsculas."""
+    chave = re.compile(rf"(?<![A-Za-z0-9]){re.escape(projeto)}-[0-9]+(?![0-9])", re.I)
+    return sorted({c.upper() for c in chave.findall(f"{pr.get('titulo', '')} {pr.get('branch', '')}")})
+
+
+def _demais(desde):
+    # Cortar calado mediria só os mais recentes.
+    return ValueError(f"mais de {LIMITE_PRS} PRs fechados desde {desde}: diminua a janela")
 
 
 def eh_revert(pr):
@@ -35,20 +42,22 @@ class GitHub:
                 "mesclado": p.get("merged_at"), "estado": "mesclado" if p.get("merged_at") else p.get("state"),
                 "commit_merge": p.get("merge_commit_sha"), "base": p.get("base", {}).get("ref", "")}
 
-    def prs_fechados(self, desde, limite=2000):
-        """PRs fechados (mesclados ou não) atualizados desde `desde` (ISO 8601)."""
+    def prs_fechados(self, desde):
+        """PRs fechados (mesclados ou não) desde `desde` (ISO 8601). A API só ordena por atualização:
+        vêm junto os que fecharam antes e receberam um comentário depois. Quem mede filtra pelo merge."""
         saida, pagina = [], 1
-        while len(saida) < limite:
+        while True:
             r = self.http.get(f"{self.prefixo}/pulls", {"state": "closed", "sort": "updated", "direction": "desc",
                                                          "per_page": 100, "page": pagina})
             if not r:
-                break
+                return saida
             for p in r:
                 if (p.get("updated_at") or "") < desde:
                     return saida
                 saida.append(self._pr(p))
+            if len(saida) > LIMITE_PRS:
+                raise _demais(desde)
             pagina += 1
-        return saida
 
     def pr(self, numero):
         return self._pr(self.http.get(f"{self.prefixo}/pulls/{numero}"))
@@ -69,25 +78,29 @@ class BitbucketCloud:
         estado = {"MERGED": "mesclado", "DECLINED": "fechado", "OPEN": "open", "SUPERSEDED": "fechado"}.get(p.get("state"), p.get("state"))
         return {"id": str(p["id"]), "titulo": p.get("title", ""), "branch": p.get("source", {}).get("branch", {}).get("name", ""),
                 "autor": (p.get("author") or {}).get("nickname") or (p.get("author") or {}).get("display_name", ""),
-                "criado": p.get("created_on"), "mesclado": p.get("updated_on") if p.get("state") == "MERGED" else None,
+                "criado": p.get("created_on"), "mesclado": p.get("closed_on") if p.get("state") == "MERGED" else None,
                 "estado": estado, "commit_merge": (p.get("merge_commit") or {}).get("hash"),
                 "base": p.get("destination", {}).get("branch", {}).get("name", "")}
 
-    def prs_fechados(self, desde, limite=2000):
-        """PRs MERGED e DECLINED atualizados desde `desde`. No Bitbucket, a data do merge
-        é aproximada pelo updated_on; a linha de base registra isso (E12)."""
-        saida, params = [], {"state": ["MERGED", "DECLINED"], "pagelen": 50, "sort": "-updated_on",
-                             "q": f'updated_on >= {desde}'}
+    def prs_fechados(self, desde):
+        """PRs MERGED e DECLINED fechados desde `desde`. O `closed_on`, que é a hora do merge, só vem
+        em lista quando pedido em `fields`. O `updated_on` muda a cada comentário e não serve."""
+        saida, params = [], {"state": ["MERGED", "DECLINED"], "pagelen": 50, "sort": "-closed_on",
+                             "q": f"closed_on >= {desde}", "fields": "+values.closed_on"}
         caminho = f"{self.prefixo}/pullrequests"
-        while caminho and len(saida) < limite:
+        while caminho:
             r = self.http.get(caminho, params)
             saida += [self._pr(p) for p in r.get("values", [])]
+            if any(p["estado"] == "mesclado" and not p["mesclado"] for p in saida):
+                raise ValueError("o Bitbucket não devolveu closed_on, a hora do merge: sem ela não há linha de base")
+            if len(saida) > LIMITE_PRS:
+                raise _demais(desde)
             proxima = r.get("next")
             caminho, params = (proxima.split("api.bitbucket.org", 1)[-1], None) if proxima else (None, None)
         return saida
 
     def pr(self, numero):
-        return self._pr(self.http.get(f"{self.prefixo}/pullrequests/{numero}"))
+        return self._pr(self.http.get(f"{self.prefixo}/pullrequests/{numero}", {"fields": "+closed_on"}))
 
     def aprovacoes(self, numero):
         saida, caminho, params = [], f"{self.prefixo}/pullrequests/{numero}/activity", {"pagelen": 50}

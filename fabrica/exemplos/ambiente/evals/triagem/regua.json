@@ -1,0 +1,11 @@
+{
+  "fechada_por": "<quem é o dono da decisão>",
+  "fechada_em": "<data, antes do primeiro resultado>",
+  "casos_min": 10,
+  "casos_min_sombra": 20,
+  "acordo_sinal_min": 0.8,
+  "sinal_como_ruido_max": 0,
+  "acordo_tamanho_min": 0.8,
+  "repeticao_casos_min": 3,
+  "repeticao_vezes": 3
+}

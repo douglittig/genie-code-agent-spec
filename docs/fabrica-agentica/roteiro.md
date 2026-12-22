@@ -32,9 +32,9 @@ Os dois começam no mesmo dia e não dependem um do outro. O degrau 0 completo (
 
 ## Etapa 0 · Consertar antes de criar job
 
-O **lote A** da [revisão](revisao-2026-12-22.md#lote-a-o-que-mudou) já está corrigido no código. Ele tratava do que impedia o primeiro job de subir (P1) e do que falhava calado (P2 a P4). O lote B vem antes da linha de base (etapa 3).
+Os lotes [A](revisao-2026-12-22.md#lote-a-o-que-mudou) e [B](revisao-2026-12-22.md#lote-b-o-que-mudou) da revisão já estão corrigidos no código. O A tratava do que impedia o primeiro job de subir (P1) e do que falhava calado (P2 a P4). O B, do que media errado (P6, P7) e do prompt colado à mão.
 
-- **Sai quando:** o seu clone parte de um commit que tem o lote A.
+- **Sai quando:** o seu clone parte de um commit que tem os dois.
 - **Os pedidos a outras pessoas não esperam esta etapa.** Mande hoje a tabela ["o que pedir"](../../fabrica/degraus/0-preparacao.md#antes-de-começar-o-que-pedir): rede, service principals e a extração do Jira dependem de outros times. Quatro pedidos são fáceis de esquecer:
   - a regra de rede para a **sua** máquina, não só para o CI (W4);
   - a policy Personal Compute fora do alcance do `<sp_agente>` (W1);
@@ -43,12 +43,13 @@ O **lote A** da [revisão](revisao-2026-12-22.md#lote-a-o-que-mudou) já está c
 
 ## Etapa 1 · Trilho do valor: a triagem à mão
 
-É o [passo 1.0](../../fabrica/degraus/1-triagem.md) adiantado. Ele não depende de nada do degrau 0.
+É o [passo 1.0](../../fabrica/degraus/1-triagem.md#10--à-mão-antes-de-montar-o-job-você-e-o-time) adiantado, com os comandos lá. Ele não depende de nada do degrau 0: basta uma cópia local do repo com a pasta `ambiente/`.
 
 1. Escolha 10 issues **encerradas**, em que já se sabe o que era e quanto custou. Misture tamanhos e inclua ruído e pedido vago.
-2. **Duas pessoas** do time classificam as 10, sem conversar: `sinal` e `tamanho`.
-3. Rode o [prompt](../../fabrica/prompts/triagem.md) nas 10, com o texto da issue no lugar do task value. Sem Git Folder ainda, cole o conteúdo do [`triagem.json`](../../fabrica/schemas/triagem.json) no lugar do caminho dele. Depois, rode 3 vezes as mesmas 3 issues.
-4. Compare o agente com as pessoas e as pessoas entre si. Os cortes abaixo são proposta.
+2. **Duas pessoas** do time classificam as 10, sem conversar: `sinal` e `tamanho`. `avalia.py pessoas` diz quanto elas concordam.
+3. Feche a régua com o dono, em `regua.json`, **antes de ver qualquer resposta do agente**.
+4. Rode o prompt nas 10, uma conversa nova por caso, e 3 vezes nas mesmas 3. `avalia.py prompt` monta o texto; você cola e salva a resposta.
+5. `avalia.py nota` compara com o gabarito, com quem chuta sempre a classe mais comum e com a régua.
 
 | Resultado | O que fazer |
 |---|---|
@@ -72,7 +73,7 @@ Rode nesta ordem, com texto inventado e sem dado sensível:
 | 3 | A resposta chega inteira ao gate? | [E2](../../fabrica/experimentos/README.md), com 1.000, 3.000 e 10.000 caracteres | A resposta vai para o Volume, e o parâmetro leva só o caminho |
 | 4 | Outra identidade lê a saída do gate? | [E11](../../fabrica/experimentos/README.md) | O Job B não decide nada. Repense antes do degrau 1 |
 
-**Aproveite o job e teste a entrega do prompt pelo Git (E15, novo).** Hoje o prompt é colado à mão na UI, e a versão dele é declarada, não verificada. A documentação permite usar task value no campo de prompt. O teste: a `entrada` grava o prompt inteiro num task value, e o campo da UI fica só com `{{tasks.entrada.values.prompt}}`. Se funcionar, o prompt passa a vir do commit fixado, e a colagem some.
+**Aproveite o job e rode o [E15](../../fabrica/experimentos/README.md#e15--o-prompt-inteiro-chega-por-task-value).** O código já entrega o prompt pelo Git: a `entrada` grava o texto inteiro num task value, e o campo da UI fica só com `{{tasks.entrada.values.prompt}}`. A documentação permite, mas ninguém testou aqui. Se falhar, o prompt volta a ser colado na UI, e o gate recusa a versão errada. Não é condição de parada.
 
 **No mesmo E1, tente três coisas que o agente não pode conseguir:** listar uma compute policy, criar tabela no schema `default` do catálogo do workspace e usar um MCP. É a parte 2 do E1. As três podem vir liberadas por padrão (W1, W3, W5).
 
@@ -86,7 +87,7 @@ Agora sim, o [degrau 0](../../fabrica/degraus/0-preparacao.md) inteiro. A ordem 
 1. **E9 (rede) e E7 (o que o auto-approve deixa passar).** Dizem o que o agente alcança. O que passou vira grant a tirar, não frase no prompt.
 2. **Extração do Jira.** Confira autor e hora de cada mudança de label. Sem isso, a `entrada` recusa tudo.
 3. **CI e bundle**, com o aviso de falha testado (passo 0.10) e a linha de base pausada até o bloco `git` estar preenchido.
-4. **Linha de base**, só depois de corrigir o recorte (P7). Um número errado aqui escolhe o degrau errado.
+4. **Linha de base.** Antes de usar o número, veja na saída do run quanto ficou de fora (passo 0.10). Um número errado aqui escolhe o degrau errado.
 5. **E4 (custo).** Sem o custo de uma triagem, não há como dizer se ela vale.
 6. **E3, E8, E10 e E12.** Só o degrau 3 e o degrau S dependem deles, fora o E12, que alimenta a linha de base.
 
@@ -96,13 +97,13 @@ Agora sim, o [degrau 0](../../fabrica/degraus/0-preparacao.md) inteiro. A ordem 
 
 Siga [`1-triagem.md`](../../fabrica/degraus/1-triagem.md). **Ensaie a [parada](../../fabrica/degraus/1-triagem.md#como-parar-a-fábrica) antes do disparo automático** (W2).
 
-O aceite de lá confere se a máquina funciona. **Falta conferir se ela acerta** (P6). Proposta de régua, a fechar com o dono **antes** do primeiro run:
+O [aceite](../../fabrica/degraus/1-triagem.md#aceite-proposto) tem duas partes: se a máquina funciona e se ela acerta. A segunda usa a mesma régua da etapa 1, fechada com o dono **antes** do primeiro run, e o `avalia.py sombra` a confere. Os números são proposta:
 
 | Medida | Régua proposta | Por quê |
 |---|---|---|
-| Acordo em `sinal` | Maior que o de quem chuta sempre a classe mais comum, e perto do acordo entre duas pessoas (etapa 1) | Se 80% das issues são "sinal", dizer "sinal" sempre acerta 80% |
+| Acordo em `sinal` | 80% ou mais, e sempre maior que o de quem chuta a classe mais comum. O teto é o acordo entre duas pessoas (etapa 1) | Se 80% das issues são "sinal", dizer "sinal" sempre acerta 80% |
 | Sinal chamado de ruído | Zero | É o erro caro: a issue some. O contrário só gasta uma leitura |
-| Acordo em `tamanho`, com folga de 1 nível | A do acordo entre duas pessoas | S virar M custa pouco; S virar C muda o caminho todo |
+| Acordo em `tamanho`, com folga de 1 nível | 80% ou mais, com o mesmo teto | S virar M custa pouco; S virar C muda o caminho todo |
 | Mesma issue, 3 vezes | Mesmo `sinal` nas 3 | Resposta que muda não serve para decidir |
 | Custo por triagem | Teto definido pelo dono | Compare com o tempo que o time gasta hoje |
 

@@ -1,6 +1,6 @@
 {
   "name": "fabrica-teste-agente",
-  "description": "Experimentos E1, E2, E3, E7, E8, E9 e E11 (parte 1). A tarefa Genie Code 'agente' e a e02_resposta entram pela UI (fabrica/experimentos/README.md).",
+  "description": "Experimentos E1, E2, E3, E7, E8, E9, E11 (parte 1) e E15. A tarefa Genie Code 'agente' e a e02_resposta entram pela UI (fabrica/experimentos/README.md).",
   "max_concurrent_runs": 1,
   "run_as": {"service_principal_name": "<application_id_sp_agente>"},
   "git_source": {
@@ -36,6 +36,11 @@
       "task_key": "e11_gate",
       "job_cluster_key": "classico_gate",
       "notebook_task": {"notebook_path": "fabrica/experimentos/notebooks/e11_gate", "source": "GIT"}
+    },
+    {
+      "task_key": "e15_prompt",
+      "job_cluster_key": "classico",
+      "notebook_task": {"notebook_path": "fabrica/experimentos/notebooks/e15_prompt", "source": "GIT"}
     },
     {
       "task_key": "e09_rede",
