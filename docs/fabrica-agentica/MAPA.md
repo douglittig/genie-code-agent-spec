@@ -2,17 +2,21 @@
 name: "MAPA — Fábrica agêntica de dados"
 description: "Estudo da fábrica agêntica de dados (ideia #29): guia de convergências das fontes primárias, que falam em fábrica de software, e esboço aplicado ao Databricks"
 tipo: mapa
-updated_at: 2026-12-21
+updated_at: 2026-12-22
 ---
 
 # Fábrica agêntica de dados
 
 Trilha de estudo da ideia #29 do banco de ideias, o desafio de estudo para 2027. As fontes falam em fábrica de software; a nossa é de dados, e o nome segue isso. As fontes primárias (texto integral de terceiros) ficam em [assets/documentation/fabrica-agentica/](../../assets/documentation/fabrica-agentica/), cópia local fora do git (`.gitignore`).
 
-**Qual vale:** o handoff. Os boards, os PDFs e o esboço são de antes de 21/12 e ainda mostram só o tamanho Pequeno (no esboço, S e M) seguindo pela fábrica. A decisão atual é que todos os tamanhos seguem, com paradas humanas por fase (handoff, seção 3.1, D5 e D14 a D16).
+**Por onde começar:** o [roteiro](roteiro.md) diz a ordem, quando parar e o que estudar antes de cada etapa.
+
+**Qual vale:** para o desenho e as decisões, o handoff. Os boards, os PDFs e o esboço são de antes de 21/12 e ainda mostram só o tamanho Pequeno (no esboço, S e M) seguindo pela fábrica. A decisão atual é que todos os tamanhos seguem, com paradas humanas por fase (handoff, seção 3.1, D5 e D14 a D16).
 
 | Arquivo | Para quê |
 |---|---|
+| [roteiro.md](roteiro.md) | Implantação em etapas, com o que faz seguir ou parar; plano de estudos com um exercício por módulo; lições da revisão e como passá-las ao time |
+| [revisao-2026-12-22.md](revisao-2026-12-22.md) | Problemas achados na fábrica, nos gates e nas skills antes da implantação, com evidência e correção, e as melhorias sugeridas |
 | [guia-convergencias.md](guia-convergencias.md) | As 13 convergências entre Factory (com Dex Horthy, hoje na Factory), Warp, GitHub, OpenAI e Anthropic, com as divergências e o viés das fontes |
 | [board-fabrica-agentica-fundamentos.excalidraw](board-fabrica-agentica-fundamentos.excalidraw) · [PDF](board-fabrica-agentica-fundamentos.pdf) | Board de estudo só com a teoria: definição, mapa e detalhe das 13 convergências, divergências e viés. O PDF tem uma página por seção do board, para ler sem abrir o Excalidraw |
 | [visao-executiva.md](visao-executiva.md) | Uma página para liderança técnica: tese, 5 princípios, arquitetura no Databricks, maturidade das peças, linha de base e PoC em degraus, riscos, métricas, construir × comprar e próximo passo |
