@@ -108,7 +108,7 @@ Por cima do score fica a classe de risco do time ([artigo da Anthropic de 17/12]
    - A etapa que mais espera ganha dono e decide a ordem: se for review, um revisor em sombra (lê os PRs do time e grava o veredito, sem comentar nem bloquear) entra antes das faixas de controle; se for build e teste, a implementação vem antes das faixas; se for CI ou release, a etapa vai para a plataforma, porque nenhum degrau a encurta.
    - Classes de risco escritas e um eval set inicial de incidentes, reverts e bugs que o review deixou passar.
 1. **Triagem só leitura.**
-   - Job → Genie Code devolve o diagnóstico em JSON → `sdd-gates` valida → comentário no Jira.
+   - Job → Genie Code devolve o diagnóstico em JSON → `sdd-gates` valida → tabela `triagens` (comentário no Jira, opcional).
    - Prova o contrato e mede o custo desde o dia 1.
    - Primeiro experimento: confirmar o que a tarefa Genie Code consegue fazer no repositório (push, PR) e com quais grants.
 2. **Faixas de controle + diagnóstico.**

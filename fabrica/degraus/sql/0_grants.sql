@@ -7,6 +7,10 @@ GRANT USE SCHEMA, CREATE TABLE ON SCHEMA <catalogo_dev>.<schema_sandbox> TO `<ap
 GRANT READ VOLUME, WRITE VOLUME ON VOLUME <catalogo_dev>.<schema_sandbox>.patches TO `<application_id_sp_agente>`;
 GRANT USE SCHEMA, SELECT ON SCHEMA <catalogo_dev>.<schema_clones> TO `<application_id_sp_agente>`;
 GRANT BROWSE ON CATALOG <catalogo_prod> TO `<application_id_sp_agente>`;
+-- A issue por tabela: SELECT só nesta view. Nunca no schema `fabrica` inteiro, nem em `issues`.
+-- Com `jira.fonte` = "api", pule estas duas linhas.
+GRANT USE SCHEMA ON SCHEMA <catalogo_dev>.fabrica TO `<application_id_sp_agente>`;
+GRANT SELECT ON TABLE <catalogo_dev>.fabrica.issues_fabrica TO `<application_id_sp_agente>`;
 
 -- <sp_entrega>: lê o Volume de patches, escreve só nas tabelas da fábrica.
 GRANT USE CATALOG ON CATALOG <catalogo_dev> TO `<application_id_sp_entrega>`;
@@ -15,6 +19,16 @@ GRANT READ VOLUME ON VOLUME <catalogo_dev>.<schema_sandbox>.patches TO `<applica
 GRANT USE SCHEMA ON SCHEMA <catalogo_dev>.fabrica TO `<application_id_sp_entrega>`;
 GRANT SELECT, MODIFY ON TABLE <catalogo_dev>.fabrica.execucoes TO `<application_id_sp_entrega>`;
 GRANT SELECT, MODIFY ON TABLE <catalogo_dev>.fabrica.linha_base TO `<application_id_sp_entrega>`;
+GRANT SELECT, MODIFY ON TABLE <catalogo_dev>.fabrica.triagens TO `<application_id_sp_entrega>`;
+-- Com `jira.fonte` = "api", pule esta linha.
+GRANT SELECT ON TABLE <catalogo_dev>.fabrica.issues TO `<application_id_sp_entrega>`;
+
+-- Time-piloto: grava a decisão dele e lê a comparação. Sem SELECT em `triagens`.
+GRANT USE CATALOG ON CATALOG <catalogo_dev> TO `<grupo_time_piloto>`;
+GRANT USE SCHEMA ON SCHEMA <catalogo_dev>.fabrica TO `<grupo_time_piloto>`;
+GRANT SELECT, MODIFY ON TABLE <catalogo_dev>.fabrica.decisoes_triagem TO `<grupo_time_piloto>`;
+GRANT SELECT ON TABLE <catalogo_dev>.fabrica.triagem_a_decidir TO `<grupo_time_piloto>`;
+GRANT SELECT ON TABLE <catalogo_dev>.fabrica.triagem_comparada TO `<grupo_time_piloto>`;
 
 -- Custo (E4) e, no degrau 4, as faixas: leitura de system.*, só se o admin liberar.
 -- GRANT USE CATALOG ON CATALOG system TO `<application_id_sp_entrega>`;
@@ -24,4 +38,5 @@ GRANT SELECT, MODIFY ON TABLE <catalogo_dev>.fabrica.linha_base TO `<application
 -- Conferência: nenhum dos dois pode ter ALL PRIVILEGES nem MANAGE em lugar nenhum.
 SHOW GRANTS `<application_id_sp_agente>` ON CATALOG <catalogo_dev>;
 SHOW GRANTS `<application_id_sp_agente>` ON SCHEMA <catalogo_dev>.<schema_sandbox>;
+SHOW GRANTS `<application_id_sp_agente>` ON SCHEMA <catalogo_dev>.fabrica;      -- só USE SCHEMA
 SHOW GRANTS `<application_id_sp_entrega>` ON SCHEMA <catalogo_dev>.fabrica;

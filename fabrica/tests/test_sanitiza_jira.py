@@ -15,6 +15,17 @@ class Sanitiza(unittest.TestCase):
         self.assertNotIn("\u202e", t)
         self.assertIn("[tag removida]", t)
 
+    def test_segredo(self):
+        ruins = {"token do Databricks": "dapi" + "0a" * 16, "token do GitHub": "ghp_" + "a1" * 18,
+                 "chave da AWS": "AKIA" + "ABCD" * 4, "token do Slack": "xoxb-1234567890-abc",
+                 "JWT": "eyJ" + "a" * 20 + "." + "b" * 20 + ".c", "cabeçalho Bearer": "Bearer " + "z" * 30,
+                 "chave privada": "-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----"}
+        for nome, valor in ruins.items():
+            self.assertEqual(sanitiza.segredos(f"x {valor} y"), [nome])
+            self.assertEqual(sanitiza.texto(f"x {valor} y"), "x [segredo removido] y")
+        for bom in ("a coluna token_id de vendas.pedidos", "Bearer do time", "sha " + "a" * 40, None):
+            self.assertEqual(sanitiza.segredos(bom), [])
+
     def test_corta_com_marca(self):
         t = sanitiza.texto("a" * 9000, limite=8000)
         self.assertLessEqual(len(t), 8000)
@@ -69,6 +80,26 @@ class Jira(unittest.TestCase):
             {"created": "2026-11-02T10:00:00.000-0300", "author": {"accountId": "u9"},
              "items": [{"field": "labels", "fromString": "", "toString": "fabrica"}]}]}}
         self.assertEqual(jira.label_adicionada_por(issue, "fabrica"), "u9")
+
+    def test_mudanca_sem_autor_nao_cai_no_criador(self):
+        issue = {"fields": {"labels": ["fabrica"], "creator": {"accountId": "u1"}}, "changelog": {"total": 1, "histories": [
+            {"created": "2026-11-02T10:00:00.000-0300", "author": None,
+             "items": [{"field": "labels", "fromString": "", "toString": "fabrica"}]}]}}
+        self.assertIsNone(jira.label_adicionada_por(issue, "fabrica"))
+
+    def test_ordem_do_historico_respeita_o_fuso(self):
+        # 09:00-03:00 é depois de 11:00Z, e a ordem do texto diria o contrário.
+        def poe(quando, quem):
+            return {"created": quando, "author": {"accountId": quem},
+                    "items": [{"field": "labels", "fromString": "", "toString": "fabrica"}]}
+        issue = {"fields": {}, "changelog": {"histories": [poe("2026-11-02T09:00:00.000-0300", "u2"), poe("2026-11-02T11:00:00Z", "u1")]}}
+        self.assertEqual(jira.label_adicionada_por(issue, "fabrica"), "u2")
+
+    def test_cliente(self):
+        cfg = {"jira": {"host": "https://x", "usuario_leitura": "a"}, "segredos": {"scope_leitura": "s", "chave_jira_leitura": "k"}}
+        self.assertEqual(jira.cliente(cfg, "leitura", lambda s, k: f"{s}/{k}").base, "https://x")
+        with self.assertRaisesRegex(ValueError, "segredos.scope_entrega.*jira.usuario_entrega"):
+            jira.cliente(cfg, "entrega", lambda s, k: "")
 
     def test_comenta_em_adf(self):
         http = HttpFalso({("POST", "/rest/api/3/issue/A-1/comment"): {"id": "9"}})

@@ -1,0 +1,50 @@
+"""disparo.py — o Job B chama o Job A para cada issue nova com a label (desligado por padrão).
+
+Substitui a automação do Jira quando a issue vem de tabela. A issue passa pela mesma checagem da
+tarefa de entrada, aqui fora do alcance do agente, e só depois gasta um run. Cada issue é
+disparada uma vez: a linha `disparo` em `execucoes` marca a que já foi e, se a gravação falhar,
+o `idempotency_token` faz a Jobs API devolver o mesmo run. Triar de novo é `run-now` à mão.
+"""
+
+from . import config, entrada, execucoes, jira, jobs
+
+FASE = "triagem"
+
+
+def candidatas(issues, ja_vistas, cfg):
+    """(ids a disparar, da issue mais antiga para a mais nova; recusadas com os motivos)."""
+    ids, recusadas = [], []
+    for i in sorted(issues, key=lambda i: i["fields"].get("created") or ""):
+        chave = i.get("key")
+        if chave in ja_vistas or chave in ids:
+            continue
+        motivos = entrada.confere(chave, FASE, i, cfg)
+        if motivos:
+            recusadas.append({"issue_id": chave, "motivos": motivos})
+        else:
+            ids.append(chave)
+    return ids, recusadas
+
+
+def ronda(api, issues, ja_vistas, cfg, agora=None):
+    """(linhas de `execucoes`, resumo, falhas). Erro numa issue não segura as outras."""
+    job_id, _ = config.job_a(cfg)
+    maximo = config.disparo_max(cfg)
+    ids, recusadas = candidatas(issues, ja_vistas, cfg)
+    linhas, falhas = [], []
+    for chave in ids[:maximo]:
+        try:
+            run_id = jobs.dispara(api, job_id, {"issue_id": chave, "fase": FASE}, f"{FASE}-{chave}")
+        except Exception as e:  # noqa: BLE001 — o notebook falha no fim, com a lista
+            falhas.append({"issue_id": chave, "erro": f"{type(e).__name__}: {e}"[:500]})
+            continue
+        linhas.append(execucoes.linha(job_run_id=str(run_id), job_id=job_id, etapa="disparo", issue_id=chave,
+                                      fase=FASE, rodada=1, resultado="ok", inicio=agora, data_carga=agora))
+    resumo = {"disparadas": [l["issue_id"] for l in linhas], "na_fila": len(ids[maximo:]), "recusadas": recusadas}
+    return linhas, resumo, falhas
+
+
+def condicao(cfg):
+    """(WHERE, args) das issues com a label, do projeto da fábrica, para `issues_tabela.le`."""
+    return ("startswith(issue_id, :prefixo) AND array_contains(labels, :label)",
+            {"prefixo": jira.prefixo(cfg), "label": cfg["jira"]["label_fabrica"]})

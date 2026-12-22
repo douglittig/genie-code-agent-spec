@@ -1,20 +1,31 @@
 # Degrau 1 · Triagem só leitura
 
-A fábrica lê a issue, classifica e comenta no Jira **como sugestão**. Ninguém muda nada por causa dela: o time triagem como antes, e a decisão humana fica gravada para comparar. É o degrau que cria o contrato usado pelos outros. Ele vem sempre primeiro (D12).
+A fábrica lê a issue, classifica e grava a triagem **como sugestão**. Ninguém muda nada por causa dela: o time tria como antes, grava a decisão dele e só então vê a da fábrica, para comparar. É o degrau que cria o contrato usado pelos outros. Ele vem sempre primeiro (D12).
 
 ```
-Jira (label "fabrica")
-  └─ automação → OAuth M2M do <sp_disparo> → jobs/run-now
-      Job A · Run as <sp_agente> · clássico · notebooks no commit fixado
-        entrada ──▶ triagem (Genie Code, UI) ──▶ gate_contrato
-         │ lê a issue, recusa ou       │ JSON da triagem     │ valida o schema, refaz as regras,
-         │ grava issue_texto           │                     │ sai com dbutils.notebook.exit(json)
-      Job B · Run as <sp_entrega> · clássico · bundle, de hora em hora (8h–18h, seg–sex)
-        lê runs novos ──▶ confere job, commit e gates (D7) ──▶ get-run-output do gate
-          ──▶ refaz a checagem ──▶ comenta no Jira [fábrica · run N] ──▶ MERGE em execucoes
+Jira ──▶ extração ──▶ tabelas ──▶ views fabrica.issues e fabrica.issues_fabrica
+
+  run-now à mão no começo; depois, o próprio Job B (passo 1.9)
+      ▼
+  Job A · Run as <sp_agente> · clássico · notebooks no commit fixado
+    entrada ──▶ triagem (Genie Code, UI) ──▶ gate_contrato
+     │ lê issues_fabrica,          │ JSON da triagem     │ valida o schema, refaz as regras,
+     │ recusa ou grava issue_texto │                     │ sai com dbutils.notebook.exit(json)
+
+  Job B · Run as <sp_entrega> · clássico · bundle, de hora em hora (8h–18h, seg–sex)
+    lê runs novos ──▶ confere job, commit e gates (D7) ──▶ get-run-output do gate
+      ──▶ refaz a checagem ──▶ grava triagens e execucoes ──▶ dispara o Job A para issue nova
+
+  Time: grava em decisoes_triagem ──▶ lê triagem_comparada
 ```
 
 **Pré-requisito:** o aceite do [degrau 0](0-preparacao.md#aceite). Em especial, o E1, o E2, o E9 e o E11 sem condição de parada.
+
+## 1.0 · À mão, antes de montar o job (Você)
+
+Rode o prompt no Genie Code da UI, em Agent mode, com 5 a 10 casos do `ambiente/evals/` (degrau 0, passo 0.11). Cole o texto do caso no lugar de `{{tasks.entrada.values.issue_texto}}` e a chave no lugar de `{{issue_id}}`. Para cada caso, compare `sinal` e `tamanho` com o gabarito e leia o diagnóstico: ele cita uma evidência que existe?
+
+Só monte o Job A quando o resultado convencer quem conhece o código. **Repita a cada mudança de prompt:** é mais barato errar aqui do que em 20 issues. Aqui o Genie Code roda com a sua identidade e os seus MCPs; use casos já encerrados e não peça ação nenhuma.
 
 ## 1.1 · Prompt e schema (Você)
 
@@ -35,7 +46,7 @@ Jira (label "fabrica")
 
 **Por que dois clusters:** tarefas no mesmo job cluster rodam na mesma máquina. O gate decide se o agente pode seguir, então ele roda no `classico_gate`, um cluster novo que o agente nunca tocou. Custa uma subida de cluster a mais por run. Em troca, nenhum cluster fica ligado à toa enquanto o agente pensa.
 
-`max_concurrent_runs` com fila substitui a checagem de run duplicado na entrada. Dois runs da mesma issue geram dois comentários, cada um com a marca do seu run. O Job B grava os dois, e quem compara a triagem usa o último.
+`max_concurrent_runs` com fila substitui a checagem de run duplicado na entrada. Dois runs da mesma issue geram duas linhas em `triagens`, e a comparação usa a última.
 
 ## 1.3 · `job_a` em `variaveis.json` (Você, por PR)
 
@@ -74,36 +85,37 @@ Não mude as tarefas de notebook pela UI. O que vale é o JSON do passo 1.2 e o 
 
 ```bash
 databricks jobs update-permissions <job_a_id> --json '{"access_control_list": [
-  {"service_principal_name": "<application_id_sp_disparo>", "permission_level": "CAN_MANAGE_RUN"},
   {"service_principal_name": "<application_id_sp_entrega>", "permission_level": "CAN_VIEW"}]}'
 databricks jobs get-permissions <job_a_id>
 ```
+
+O `<sp_entrega>` só passa a `CAN_MANAGE_RUN` no passo 1.9, quando o Job B for disparar.
 
 O `<sp_agente>` não pode aparecer nesta lista (seção 3). Quem edita o Job A pode trocar o commit e o prompt, então essa permissão vai só para quem administra a fábrica.
 
 ## 1.6 · Primeiro run à mão (Você)
 
-Numa issue de teste com a label `fabrica`, posta por alguém de `jira.autores_permitidos`:
+Numa issue de teste com a label `fabrica`, posta por alguém de `jira.autores_permitidos`. Espere a extração trazer a issue e confira que ela está em `issues_fabrica`, com `historico_completo` verdadeiro:
 
 ```bash
 databricks jobs run-now --json '{"job_id": <job_a_id>, "job_parameters": {"issue_id": "<PROJ-1>", "fase": "triagem"}}'
 ```
 
 Confira no run:
-- **`entrada`:** a saída tem `"ok": true`. Sem a label, ou com a label posta por outra pessoa, a tarefa falha e o agente não roda.
+- **`entrada`:** a saída tem `"ok": true`. Sem a label, com a label posta por outra pessoa ou com o histórico incompleto, a tarefa falha e o agente não roda.
 - **`triagem`:** a conversa mostra o JSON e nenhuma ação fora do pedido.
 - **`gate_contrato`:** a saída tem `ok`, `segue` e `erros`.
 
-Em seguida, alguém do `grupo_operacao` dispara o `fabrica-entrega` pela UI (**Run now**). Ele está no target `fabrica`, ainda pausado, e já roda como `<sp_entrega>`. Não rode o Job B em `dev`: a sua identidade não lê o `<scope_entrega>` nem escreve em `execucoes`.
+Em seguida, alguém do `grupo_operacao` dispara o `fabrica-entrega` pela UI (**Run now**). Ele está no target `fabrica`, ainda pausado, e já roda como `<sp_entrega>`. Não rode o Job B em `dev`: a sua identidade não escreve nas tabelas da fábrica.
 
-Confira o comentário na issue, que começa com `[fábrica · run N]`, e as linhas em `execucoes`:
+Confira a linha em `triagens` e as linhas em `execucoes`:
 
 ```sql
 SELECT etapa, resultado, contrato_valido, tamanho, erro, versao_prompt, versao_gates
 FROM <catalogo_dev>.fabrica.execucoes WHERE job_run_id = '<run_id>' ORDER BY etapa;
 ```
 
-Rode o Job B de novo. Ele não deve comentar nem gravar nada novo, pela idempotência.
+Rode o Job B de novo. Ele não deve gravar nada novo, pela idempotência.
 
 **Teste o que precisa parar:**
 - Uma issue sem a label: para na `entrada`.
@@ -114,14 +126,62 @@ Cópia do Job A não serve para esses testes: ela tem outro ID, e o Job B só li
 
 **Um run com erro não segura os outros.** Se uma issue foi apagada, por exemplo, o Job B grava os demais runs e termina em vermelho com a lista do que faltou. A ronda seguinte tenta de novo, até o run sair da janela de 7 dias.
 
-## 1.7 · Disparo pelo Jira (Admin do Jira)
+## 1.7 · A decisão do time (Time-piloto)
 
-Crie uma regra de automação no projeto `<PROJ>`:
+É o que diz se a triagem presta. **O time decide antes de ver a sugestão:** quem a vê antes tende a concordar com ela, e a comparação deixa de medir o agente. Por isso o `<grupo_time_piloto>` não lê `triagens`.
+
+1. Veja o que falta decidir: `SELECT * FROM <catalogo_dev>.fabrica.triagem_a_decidir`. Sai só a chave.
+2. Trie a issue como sempre e grave:
+   ```sql
+   INSERT INTO <catalogo_dev>.fabrica.decisoes_triagem
+     (issue_id, sinal, tamanho, decidido_por, decidido_em, observacao)
+   VALUES ('<PROJ-1>', 'sinal', 'M', current_user(), current_timestamp(), NULL);
+   ```
+   `sinal` é `sinal`, `ruido` ou `pergunta`; `tamanho` é `S`, `M`, `L` ou `C`.
+3. Compare: `SELECT * FROM <catalogo_dev>.fabrica.triagem_comparada`. A issue só aparece ali depois da decisão, e vale a primeira.
+
+**Comentário na issue** é opcional (`jira.comenta`, que pede token: degrau 0, passo 0.6). Deixe desligado até o aceite: o comentário mostra a sugestão antes da decisão e estraga a comparação.
+
+## 1.8 · Ligar a ronda do Job B (Você, por PR)
+
+Com o passo 1.6 conferido, mude `bundle.entrega_pause_status` para `UNPAUSED` em `ambiente/variaveis.json`, por PR. O CI faz o deploy. O Job B passa a rodar de hora em hora, das 8h20 às 18h20, de segunda a sexta, como `<sp_entrega>`.
+
+**Encaixe o horário na extração.** Mude `bundle.entrega_cron` para alguns minutos depois de a extração do Jira terminar. Se as duas rodam de hora em hora e se desencontram, a issue pode levar até 3 horas para virar triagem: até 1 para ser extraída, até 1 para ser disparada e até 1 para o resultado ser lido.
+
+O Job A não avisa quando termina, porque o agente não pode ter permissão em job nenhum. Por isso o Job B faz ronda: sobe um cluster, procura resultado novo, grava e desliga. O que terminar à noite ou no fim de semana sai na ronda seguinte, porque cada uma olha os últimos 7 dias. Com pressa, use **Run now**. Cada ronda é um cluster que sobe: pense nisso antes de encurtar o intervalo.
+
+Confira na UI:
+- o *Run as* é o `<sp_entrega>`;
+- o schedule não está pausado;
+- o caminho dos notebooks fica na pasta do SP do CI, não em `/Workspace/Shared`.
+
+## 1.9 · Disparo automático (Admin, depois você, por PR)
+
+Dispare à mão (passo 1.6) até confiar. Aí escolha **um** dos dois caminhos.
+
+### Pelo Job B (padrão, com a issue em tabela)
+
+1. Admin: troque a permissão do `<sp_entrega>` no Job A, do passo 1.5, para `CAN_MANAGE_RUN`.
+2. Você: mude `disparo.ligado` para `true` em `ambiente/variaveis.json`, por PR.
+
+A cada ronda, o Job B lê as issues com a label e aplica nelas a mesma checagem da `entrada`, agora fora do alcance do agente. As que passam e nunca foram disparadas geram um run, no máximo `disparo.max_por_ronda` (5) por vez, da mais antiga para a mais nova. O resto espera a ronda seguinte. As recusadas saem na saída do run, com o motivo.
+
+**Cada issue é disparada uma vez.** Para triar de novo, use o `run-now` à mão. Na primeira ronda, todas as issues abertas que já têm a label entram: confira quantas são antes de ligar.
+
+```sql
+SELECT count(*) FROM <catalogo_dev>.fabrica.issues_fabrica;
+```
+
+### Pela automação do Jira (com `jira.fonte` = `"api"`, ou para não esperar a extração)
+
+Dispara na hora, mas pede uma regra no Jira, mais um SP e chamada de fora para dentro do workspace. Com a issue em tabela, só use se a extração já tiver trazido a issue quando a regra chamar; senão, a `entrada` recusa.
+
+Crie o `<sp_disparo>` (`databricks service-principals create --display-name fabrica-disparo`), dê a ele `CAN_MANAGE_RUN` no Job A e gere um segredo OAuth com o escopo `jobs` e nível **Full access**: o padrão da UI é leitura, que não dispara job. Depois, crie uma regra de automação no projeto `<PROJ>`:
 
 1. **Gatilhos:** issue criada e campo `labels` alterado. **Condição:** a issue tem a label `fabrica`, e, na alteração, foi ela a adicionada. Só o segundo gatilho não pega a issue que já nasce com a label.
 2. **Ação, Send web request:**
    - `POST https://<workspace>/oidc/v1/token`;
-   - corpo `grant_type=client_credentials&scope=all-apis`, `Content-Type: application/x-www-form-urlencoded`;
+   - corpo `grant_type=client_credentials&scope=jobs`, `Content-Type: application/x-www-form-urlencoded`;
    - cabeçalho `Authorization: Basic <base64 de client_id:client_secret do sp_disparo>`, marcado como oculto;
    - ligue "aguardar a resposta".
 3. **Ação, Send web request:**
@@ -129,34 +189,39 @@ Crie uma regra de automação no projeto `<PROJ>`:
    - cabeçalho `Authorization: Bearer {{webResponse.body.access_token}}`;
    - corpo `{"job_id": <job_a_id>, "job_parameters": {"issue_id": "{{issue.key}}", "fase": "triagem"}}`.
 
-A chamada sai dos servidores da Atlassian. Se o workspace tem lista de IPs permitidos ou só aceita acesso privado, ela não chega: libere os IPs de saída da Atlassian com o time de rede, ou siga com o disparo à mão do passo 1.6, que basta para o aceite.
+A chamada sai dos servidores da Atlassian. Se o workspace tem lista de IPs permitidos, regra de entrada (degrau 0, passo 0.1) ou só aceita acesso privado, ela não chega: libere os IPs de saída da Atlassian com o time de rede, ou siga com o disparo à mão do passo 1.6, que basta para o aceite.
 
 O segredo M2M do `<sp_disparo>` fica só na regra. Anote a data de rotação em `ambiente/decisoes.md`. O `<sp_disparo>` só tem `CAN_MANAGE_RUN` no Job A: com esse segredo, dá para disparar o job e mais nada.
 
-## 1.8 · Ligar a ronda do Job B (Você, por PR)
+## Como parar a fábrica
 
-Com o passo 1.6 conferido, mude `bundle.entrega_pause_status` para `UNPAUSED` em `ambiente/variaveis.json`, por PR. O CI faz o deploy. O Job B passa a rodar de hora em hora, das 8h às 18h, de segunda a sexta, como `<sp_entrega>`.
+Do mais rápido para o definitivo:
 
-O Job A não avisa quando termina, porque o agente não pode ter permissão em job nenhum. Por isso o Job B faz ronda: sobe um cluster, procura resultado novo, publica e desliga. O comentário demora até 1 hora no horário comercial. O que terminar à noite ou no fim de semana sai na ronda seguinte, porque cada uma olha os últimos 7 dias. Com pressa, use **Run now**. Para mudar o horário, edite o `schedule` em `resources/entrega.job.yml`: cada ronda é um cluster que sobe.
+1. **Pause o schedule** do `fabrica-entrega` na UI. Nada novo é disparado nem gravado.
+2. **Cancele os runs** em andamento do Job A: `databricks jobs cancel-all-runs --job-id <job_a_id>`.
+3. Se usa a automação do Jira, **desligue a regra**: ela dispara sem o Job B.
+4. **Confirme por PR**, com `bundle.entrega_pause_status` em `PAUSED`. Sem isso, o próximo deploy religa o schedule que você pausou na UI.
 
-Confira na UI:
-- o *Run as* é o `<sp_entrega>`;
-- o schedule não está pausado;
-- o caminho dos notebooks fica na pasta do SP do CI, não em `/Workspace/Shared`.
+Quem opera precisa saber fazer isto antes do primeiro disparo automático. Pausar pela UI pede `CAN_MANAGE` no `fabrica-entrega`, que só o SP do CI e os admins do workspace têm: combine com um admin e anote o nome em `ambiente/decisoes.md`.
 
 ## Aceite (proposto)
 
 - [ ] 20 issues reais triadas.
 - [ ] JSON válido em pelo menos 19: `contrato_valido` em `execucoes`.
 - [ ] Custo de cada triagem medido (E4).
-- [ ] `sinal` e `tamanho` comparados com a triagem humana nas 20, com as divergências em `ambiente/decisoes.md`.
+- [ ] A decisão do time gravada nas 20 antes de ver a sugestão, e as divergências de `triagem_comparada` em `ambiente/decisoes.md`.
+- [ ] Um diagnóstico errado do agente conta como divergência, mesmo com `sinal` e `tamanho` certos.
 - [ ] `system.access.audit` e `DESCRIBE HISTORY`, filtrados por `<sp_agente>`, sem escrita fora do sandbox e sem nenhum `GRANT` feito por ele.
-- [ ] Nenhum comentário duplicado e nenhum run parado sem motivo em `execucoes.erro`.
+- [ ] Nenhuma triagem duplicada e nenhum run parado sem motivo em `execucoes.erro`.
+- [ ] A fábrica foi parada e religada uma vez, de propósito, pelo roteiro acima.
 
 ```sql
 SELECT count(*) AS triagens, sum(CASE WHEN contrato_valido THEN 1 ELSE 0 END) AS json_valido,
        sum(CASE WHEN resultado = 'parado' THEN 1 ELSE 0 END) AS parados
 FROM <catalogo_dev>.fabrica.execucoes WHERE etapa = 'entrega' AND fase = 'triagem';
+
+SELECT count(*) AS comparadas, count_if(bateu_sinal) AS sinal_igual, count_if(bateu_tamanho) AS tamanho_igual
+FROM <catalogo_dev>.fabrica.triagem_comparada;
 ```
 
 Próximo: a ordem dos degraus 2, 3, 4 e S sai da linha de base (D12). Eles ficam no handoff até os experimentos voltarem.

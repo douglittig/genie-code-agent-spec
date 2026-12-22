@@ -1,6 +1,6 @@
 {
   "$id": "fabrica/schemas/triagem.json",
-  "title": "Saída da tarefa de triagem (Job A, etapa 2) — versão 0.1.0",
+  "title": "Saída da tarefa de triagem (Job A, etapa 2) — versão 0.2.0",
   "type": "object",
   "required": ["issue_id", "sinal", "tamanho", "diagnostico", "confianca"],
   "additionalProperties": false,
@@ -8,7 +8,7 @@
     "issue_id":    {"type": "string", "pattern": "^[A-Z][A-Z0-9]+-[0-9]+$"},
     "sinal":       {"enum": ["sinal", "ruido", "pergunta"]},
     "tamanho":     {"enum": ["S", "M", "L", "C"]},
-    "diagnostico": {"type": "string", "maxLength": 1000},
+    "diagnostico": {"type": "string", "minLength": 30, "maxLength": 1000, "pattern": "\\S"},
     "ativos":      {"type": "array", "maxItems": 10, "items": {"type": "string", "maxLength": 120}},
     "criterios":   {"type": "array", "maxItems": 3, "items": {
                       "type": "object", "required": ["id", "texto"], "additionalProperties": false,

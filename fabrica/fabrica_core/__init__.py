@@ -5,4 +5,4 @@ fora do Databricks (`python3 -m unittest discover -s fabrica/tests`). Os noteboo
 `fabrica/notebooks/` só leem parâmetros, chamam estas funções e devolvem o resultado.
 """
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"

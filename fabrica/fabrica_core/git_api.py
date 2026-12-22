@@ -16,6 +16,13 @@ def chaves_de_issue(pr):
     return sorted(set(CHAVE_EM_TEXTO_RE.findall(f"{pr.get('titulo', '')} {pr.get('branch', '')}")))
 
 
+def eh_revert(pr):
+    """PR criado pelo botão de reverter do GitHub ou do Bitbucket (título ou branch). Revert feito
+    à mão, com outro nome, não aparece aqui."""
+    return bool(re.match(r'\s*revert\b[^\w]*["“]', pr.get("titulo") or "", re.I)
+                or re.match(r"revert-", pr.get("branch") or "", re.I))
+
+
 class GitHub:
     """`http` com base https://api.github.com (ou a do GitHub Enterprise) e token Bearer."""
 

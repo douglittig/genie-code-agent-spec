@@ -18,6 +18,8 @@ def confere(issue_id, fase, issue, cfg):
         return [f"fase desconhecida: {fase!r} (use {', '.join(config.FASES)})"]
     if fase not in cfg["fases_habilitadas"]:
         erros.append(f"fase '{fase}' não está habilitada neste ambiente (fases_habilitadas: {cfg['fases_habilitadas']})")
+    if not issue:
+        return erros + [f"{issue_id} não está em issues_fabrica: sem a label, fora do projeto, ou a extração ainda não a trouxe"]
     projeto = cfg["jira"].get("projeto")
     if projeto and not issue_id.startswith(projeto + "-"):
         erros.append(f"issue {issue_id} fora do projeto {projeto}")
@@ -29,7 +31,7 @@ def confere(issue_id, fase, issue, cfg):
     if not permitidos:
         erros.append("jira.autores_permitidos está vazio: sem a lista, qualquer pessoa dispararia o agente")
     elif jira.label_adicionada_por(issue, label) not in permitidos:
-        erros.append("a label não foi posta por um autor permitido (jira.autores_permitidos)")
+        erros.append("a label não foi posta por um autor permitido (jira.autores_permitidos), ou o histórico não diz por quem")
     status = ((f.get("status") or {}).get("name") or "").lower()
     if status in STATUS_FECHADOS:
         erros.append(f"issue com status '{status}'")

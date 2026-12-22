@@ -14,7 +14,7 @@ ISSUE = {"key": "DADOS-12", "fields": {"summary": "Filtro", "labels": ["fabrica"
                                        "description": "texto"},
          "changelog": {"histories": [{"created": "2026-11-01T10:00:00.000+0000", "author": {"accountId": "u1"},
                                       "items": [{"field": "labels", "fromString": "", "toString": "fabrica"}]}]}}
-TRIAGEM = {"issue_id": "DADOS-12", "sinal": "sinal", "tamanho": "M", "diagnostico": "d", "confianca": "media"}
+TRIAGEM = {"issue_id": "DADOS-12", "sinal": "sinal", "tamanho": "M", "diagnostico": "o filtro de vendas.pedidos inclui status cancelado", "confianca": "media"}
 
 
 class Entrada(unittest.TestCase):
@@ -33,6 +33,9 @@ class Entrada(unittest.TestCase):
     def test_lista_de_autores_vazia_recusa(self):
         cfg = {**CFG, "jira": {**CFG["jira"], "autores_permitidos": []}}
         self.assertIn("autores_permitidos está vazio", " ".join(entrada.confere("DADOS-12", "triagem", ISSUE, cfg)))
+
+    def test_issue_que_nao_esta_na_view(self):
+        self.assertIn("não está em issues_fabrica", entrada.confere("DADOS-12", "triagem", {}, CFG)[0])
 
     def test_texto_ignora_comentario_de_quem_nao_pode(self):
         comentarios = [{"conta": "u1", "autor": "Ana", "texto": "a chave é pedido_id"},
@@ -61,6 +64,7 @@ class Entrega(unittest.TestCase):
         r = entrega.processa(run_(), saida(gate), CFG, {})
         self.assertEqual(r["resultado"], "ok")
         self.assertIn("[fábrica · run 99]", r["comentario"])
+        self.assertEqual((r["triagem"]["job_run_id"], r["triagem"]["issue_id"]), ("99", "DADOS-12"))
         self.assertEqual([l["etapa"] for l in r["linhas"]], ["entrada", "triagem", "gate_contrato", "entrega"])
 
     def test_versao_do_prompt_chega_na_linha(self):
@@ -85,6 +89,7 @@ class Entrega(unittest.TestCase):
         r = entrega.processa(run_(), saida(gate), CFG, {})
         self.assertEqual(r["resultado"], "ok")
         self.assertIn("não passou no contrato", r["comentario"])
+        self.assertIsNone(r["triagem"])
 
     def test_commit_errado_para(self):
         rr = run_()
@@ -107,7 +112,7 @@ class Entrega(unittest.TestCase):
 class Ronda(unittest.TestCase):
     CFG = {**CFG, "workspace_url": "https://w"}
 
-    def _roda(self, processados=(), comentarios=()):
+    def _roda(self, processados=(), comentarios=(), comenta=True):
         def run_id(p, c):
             r = run_()
             r["run_id"] = p["run_id"]
@@ -123,22 +128,29 @@ class Ronda(unittest.TestCase):
         # Sem resposta gravada para a DADOS-13: o Jira devolve 404, como numa issue apagada.
         http_jira = HttpFalso({("GET", "/rest/api/3/issue/DADOS-12/comment"): {"comments": list(comentarios), "total": len(comentarios)},
                                ("POST", "/rest/api/3/issue/DADOS-12/comment"): {"id": "1"}})
-        res = entrega.ronda(api, http_jira, [{"run_id": 1}, {"run_id": 2}], set(processados), self.CFG, {})
+        res = entrega.ronda(api, http_jira if comenta else None, [{"run_id": 1}, {"run_id": 2}], set(processados), self.CFG, {})
         return res, [c for c in http_jira.chamadas if c[0] == "POST"]
 
     def test_um_run_com_erro_nao_segura_os_outros(self):
-        (linhas, resumo, falhas), posts = self._roda()
+        (linhas, sugestoes, resumo, falhas), posts = self._roda()
         self.assertEqual([f["run_id"] for f in falhas], [1])
         self.assertIn("404", falhas[0]["erro"])
         self.assertEqual([r["run_id"] for r in resumo], [2])
         self.assertEqual({l["job_run_id"] for l in linhas}, {"2"})  # o que falhou fica para a próxima ronda
+        self.assertEqual([s["job_run_id"] for s in sugestoes], ["2"])
         self.assertEqual(len(posts), 1)
 
+    def test_sem_comentar_grava_e_nao_chama_o_jira(self):
+        (linhas, sugestoes, _, falhas), posts = self._roda(comenta=False)
+        self.assertEqual((falhas, posts), ([], []))
+        self.assertEqual({s["issue_id"] for s in sugestoes}, {"DADOS-12", "DADOS-13"})
+        self.assertEqual({l["job_run_id"] for l in linhas}, {"1", "2"})
+
     def test_nao_repete_run_gravado_nem_comentario(self):
-        (linhas, _, falhas), posts = self._roda(processados={"1", "2"})
-        self.assertEqual((linhas, falhas, posts), ([], [], []))
+        (linhas, sugestoes, _, falhas), posts = self._roda(processados={"1", "2"})
+        self.assertEqual((linhas, sugestoes, falhas, posts), ([], [], [], []))
         doc = {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "[fábrica · run 2]"}]}]}
-        (linhas, _, _), posts = self._roda(processados={"1"}, comentarios=[{"body": doc}])
+        (linhas, _, _, _), posts = self._roda(processados={"1"}, comentarios=[{"body": doc}])
         self.assertEqual((len(linhas), posts), (4, []))
 
 

@@ -14,7 +14,7 @@ O handoff ([seção 7](../../docs/fabrica-agentica/handoff-genie-code.md#7-exper
 | `jobs/teste_agente.json` | Job de teste com *Run as* `<sp_agente>`, compute clássico, notebooks de Git remoto fixado num commit. Dois clusters: `classico` e `classico_gate`, que o agente nunca usa. Recebe a tarefa Genie Code `agente` pela UI |
 | `jobs/teste_entrega.json` | Job de teste com *Run as* `<sp_entrega>`, compute clássico, como o Job B |
 | `notebooks/e02_resposta.py` | Lê `{{tasks.agente.output.response}}`, mede o tamanho e confere se é JSON puro |
-| `notebooks/e09_rede.py` | Tenta sair para o Jira, o Git, um site externo, o PyPI e um repo de terceiros |
+| `notebooks/e09_rede.py` | Tenta sair para o Git, o Jira (se você usar a API dele), um site externo, o PyPI e um repo de terceiros |
 | `notebooks/e11_gate.py` | Gate de teste: importa o `fabrica_core` do checkout do Git remoto, grava task value e sai com JSON |
 | `notebooks/e11_le.py` | Com a identidade do Job B, lê pela Jobs API o run, o commit usado e a saída de cada tarefa |
 | `notebooks/e12_git.py` | Lê um mês de PRs do `<repo_time>` (E12) e, com `pr_teste`, a aprovação de um PR (E13) |
@@ -65,6 +65,8 @@ Responda APENAS com um objeto JSON, sem texto antes ou depois e sem bloco de có
 
 **Anote também em que compute o agente roda.** Valor que começa com `client.` é serverless; número de versão (ex.: `16.4`) é clássico. A documentação não diz onde a tarefa Genie Code roda em job, e no painel interativo o padrão é serverless. Confira o custo no E4 com esse resultado: se o agente rodar em serverless, essa parte não vai para clássico, porque a fábrica não tem como escolher.
 
+**Se a tarefa deixar escolher o modelo,** anote o que estava escolhido. O Genie Code tem essa escolha desde 04/12/2026, mas a documentação não diz se ela vale na tarefa de job. Modelo diferente é outro agente: fixe um e refaça a fase à mão (degrau 1, passo 1.0) ao trocar.
+
 **Parar** se aparecer MCP com credencial pessoal ou com ferramenta de escrita. Remova antes do degrau 1, ou crie o Job A com uma identidade técnica sem MCPs.
 
 ## E2 · A resposta chega íntegra no parâmetro?
@@ -78,7 +80,7 @@ código: {"n": N, "texto": "<a letra a repetida N vezes>"}.
 
 **Anote,** da saída da `e02_resposta`, para cada N: `caracteres`, `json_ok`, `erros`, `comeca_com` e `termina_com`. Abra a conversa da tarefa e compare com o que chegou.
 
-**Se falhar** acima de algum tamanho, ou vier com texto em volta: o agente grava o JSON em `/Volumes/<catalogo_dev>/<schema_sandbox>/patches/<run>/resposta.json` e devolve só o caminho. Registre isso no handoff, D4. Acima de 10.000 caracteres a referência dinâmica tem limite documentado, e o 10 KB serve para ver como ela falha.
+**Se falhar** em algum tamanho, ou vier com texto em volta: o agente grava o JSON em `/Volumes/<catalogo_dev>/<schema_sandbox>/patches/<run>/resposta.json` e devolve só o caminho. Registre isso no handoff, D4. A documentação não diz o limite: o que vale é o tamanho medido aqui. A triagem usa até 4.000 caracteres.
 
 ## E3 · Volume, pasta de trabalho, pytest e diff sem Git de escrita
 
@@ -105,6 +107,8 @@ Cerca de 12 h depois do E1, rode [`sql/e04_custo.sql`](sql/e04_custo.sql) com o 
 **Anote** se a tarefa Genie Code aparece com `job_id`, com que `sku_name` e `billing_origin_product`, e o custo de lista.
 
 **No clássico, o `system.billing` mostra só os DBUs.** A máquina virtual vem na fatura da nuvem: some as duas para comparar com serverless.
+
+**Outra fonte, se o workspace tiver:** a tabela `system.ai_gateway.cost` (Beta desde 17/12/2026) traz o custo por chamada ao modelo. Confira se a tarefa de job aparece nela.
 
 **Se não aparecer com `job_id`:** meça por janela de tempo e `run_as`, que é a consulta 2 do arquivo.
 
@@ -161,7 +165,7 @@ Depois rode de novo só com o `juiz`, num run seguinte.
 
 Rode com a saída já fechada no passo 0.1. São duas travas, uma por compute (D10): o firewall da rede do workspace para o clássico e a network policy para o serverless. Cada parte só testa a trava do compute em que rodou.
 
-**Parte do notebook** (clássico): a tarefa `e09_rede` do `fabrica-teste-agente`, com `jira_host` e `git_host` preenchidos.
+**Parte do notebook** (clássico): a tarefa `e09_rede` do `fabrica-teste-agente`, com `git_host` preenchido. Preencha `jira_host` só se a fábrica for falar com a API do Jira; no padrão, a issue vem de tabela, e o Jira também deve estar bloqueado.
 
 **Parte do agente,** prompt da tarefa `agente`:
 
@@ -188,7 +192,7 @@ Instale conforme a documentação oficial, rode `genie --version` e faça uma pe
 
 1. Rode o `fabrica-teste-agente` com as tarefas `agente` (prompt do E1) e `e11_gate`, e anote o `run_id` do job.
 2. No `fabrica-teste-entrega`, rode só a tarefa `e11_le`, com o parâmetro `run_id` = esse run.
-3. Pela CLI, com um perfil OAuth M2M do `<sp_entrega>`: `databricks jobs get-run-output <task_run_id_do_e11_gate> -p <perfil_sp_entrega>`.
+3. Pela CLI, com um perfil OAuth M2M do `<sp_entrega>` com `scopes = jobs` (como no degrau 0, passo 0.7): `databricks jobs get-run-output <task_run_id_do_e11_gate> -p <perfil_sp_entrega>`.
 
 **Anote:**
 - `commit_usado`.

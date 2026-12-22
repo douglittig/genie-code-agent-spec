@@ -2,6 +2,8 @@
 # bitbucket-pipelines.yml na raiz do clone. Variáveis do repositório (secured) no deployment
 # "fabrica": DATABRICKS_HOST, DATABRICKS_CLIENT_ID e DATABRICKS_CLIENT_SECRET (OAuth M2M do
 # SP do CI, o `bundle.sp_deploy` de ambiente/variaveis.json).
+# Escopos: sem dizer nada, a CLI pede `all-apis`, e o login falha com um segredo restrito. O escopo
+# só entra por arquivo de perfil, não por variável de ambiente; por isso o printf abaixo.
 image: python:3.12
 
 definitions:
@@ -23,6 +25,9 @@ pipelines:
           deployment: fabrica
           script:
             - curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+            - printf '[fabrica-ci]\nhost = %s\nclient_id = %s\nauth_type = oauth-m2m\nscopes = workspace,jobs,access-management\n' "$DATABRICKS_HOST" "$DATABRICKS_CLIENT_ID" > ~/.databrickscfg
+            - unset DATABRICKS_HOST DATABRICKS_CLIENT_ID     # valem os do perfil
+            - export DATABRICKS_CONFIG_PROFILE=fabrica-ci
             - cd fabrica
             - vars="$(python3 bundle_vars.py)"   # separado do eval, que engoliria o erro
             - eval "$vars"

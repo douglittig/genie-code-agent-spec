@@ -2,7 +2,8 @@
 
 Não existe sanitização que impeça injeção de prompt. O que este módulo garante é o
 mínimo verificável: nenhum caractere de controle, nenhuma tag que feche o envelope
-<issue> do prompt, nenhuma referência {{…}} que o job resolveria, e tamanho limitado.
+<issue> do prompt, nenhuma referência {{…}} que o job resolveria, nenhum token de formato
+conhecido e tamanho limitado.
 O resto vem do desenho: o agente não tem credencial de escrita (handoff, seção 3).
 """
 
@@ -14,8 +15,24 @@ LIMITE_ISSUE = 8000
 CONTROLE_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
 TAG_RE = re.compile(r"</?\s*(issue|diff|sistema|system|instru\w*)\b[^>]*>", re.I)
 REFERENCIA_RE = re.compile(r"\{\{|\}\}")
+# Formatos fixos, que quase não dão falso positivo. Senha sem formato conhecido passa.
+SEGREDOS = {
+    "token do Databricks": re.compile(r"\b(?:dapi|dose)[0-9a-f]{32}", re.I),
+    "token da Atlassian": re.compile(r"\bAT(?:ATT|CTT|BB)[A-Za-z0-9_\-=]{16,}"),
+    "token do GitHub": re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"),
+    "chave da AWS": re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
+    "token do Slack": re.compile(r"\bxox[abeoprs]-[A-Za-z0-9\-]{10,}"),
+    "JWT": re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}(?:\.[A-Za-z0-9_\-]*)?"),
+    "chave privada": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----)?"),
+    "cabeçalho Bearer": re.compile(r"\bBearer\s+[A-Za-z0-9._~+/\-]{20,}=*", re.I),
+}
 ESPACOS_RE = re.compile(r"[ \t]+")
 LINHAS_RE = re.compile(r"\n{3,}")
+
+
+def segredos(texto_):
+    """Nomes dos tipos de segredo achados. Nunca devolve o valor: o nome vai para log e tabela."""
+    return [nome for nome, r in SEGREDOS.items() if r.search(texto_ or "")]
 
 
 def texto(bruto, limite=LIMITE_ISSUE):
@@ -23,6 +40,8 @@ def texto(bruto, limite=LIMITE_ISSUE):
     t = unicodedata.normalize("NFKC", bruto or "")
     t = t.replace("\r\n", "\n").replace("\r", "\n")
     t = CONTROLE_RE.sub("", t)
+    for r in SEGREDOS.values():
+        t = r.sub("[segredo removido]", t)
     t = TAG_RE.sub("[tag removida]", t)
     t = REFERENCIA_RE.sub(lambda m: "{ {" if m.group(0) == "{{" else "} }", t)
     t = ESPACOS_RE.sub(" ", t)

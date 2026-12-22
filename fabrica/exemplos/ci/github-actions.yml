@@ -5,6 +5,8 @@
 # permitidos, troque ubuntu-latest por um runner da sua rede no job de deploy. Segredos:
 #   DATABRICKS_HOST, DATABRICKS_CLIENT_ID e DATABRICKS_CLIENT_SECRET (OAuth M2M do SP do CI,
 #   o `bundle.sp_deploy` de ambiente/variaveis.json).
+# Escopos: sem dizer nada, a CLI pede `all-apis`, e o login falha com um segredo restrito. O escopo
+# só entra por arquivo de perfil, não por variável de ambiente; por isso o passo "Perfil da CLI".
 name: fabrica-clone
 
 on:
@@ -36,8 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: fabrica
     env:
-      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
-      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CONFIG_PROFILE: fabrica-ci
       DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +46,13 @@ jobs:
         with:
           python-version: "3.12"
       - uses: databricks/setup-cli@main
+      - name: Perfil da CLI, com os escopos do segredo
+        env:
+          HOST: ${{ secrets.DATABRICKS_HOST }}
+          CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+        run: |
+          printf '[fabrica-ci]\nhost = %s\nclient_id = %s\nauth_type = oauth-m2m\nscopes = workspace,jobs,access-management\n' \
+            "$HOST" "$CLIENT_ID" > ~/.databrickscfg
       - name: Deploy do target fabrica
         working-directory: fabrica
         run: |

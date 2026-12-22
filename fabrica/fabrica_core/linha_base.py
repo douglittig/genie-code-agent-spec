@@ -11,7 +11,8 @@ sistema de CI e de incidentes de cada ambiente e ficam para um módulo próprio.
 | review        | PR aberto                                     | última aprovação antes do merge         | PR       |
 
 PR sem chave de issue no título ou na branch fica fora da ponta a ponta; a fração
-fica em `resumo()["fracao_pr_sem_chave"]`, para ir ao `ambiente/decisoes.md`.
+fica no `resumo` (`fracao_pr_sem_chave`), para ir ao `ambiente/decisoes.md`. Os reverts da janela
+também (`fracao_reverts`): são o ponto de partida da meta de qualidade.
 """
 
 from . import git_api, jira, tempo
@@ -55,8 +56,11 @@ def calcula(issues, prs, aprovacoes_por_pr, status_construcao):
         aprov = [a for a in aprov if fim_merge is None or a <= fim_merge]
         linhas.append(_linha(p["id"], "review", tempo.data(p.get("criado")), max(aprov) if aprov else fim_merge, "git"))
     linhas = [l for l in linhas if l]
+    reverts = [p for p in mesclados if git_api.eh_revert(p)]
     resumo = {"issues": len(issues), "prs_mesclados": len(mesclados),
               "fracao_pr_sem_chave": round(sem_chave / len(mesclados), 3) if mesclados else None,
+              "reverts": len(reverts),
+              "fracao_reverts": round(len(reverts) / len(mesclados), 3) if mesclados else None,
               "issues_com_pr": sum(1 for i in issues if i.get("key") in por_chave)}
     return linhas, resumo
 
