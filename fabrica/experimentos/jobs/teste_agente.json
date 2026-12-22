@@ -45,7 +45,7 @@
       "notebook_task": {
         "notebook_path": "fabrica/experimentos/notebooks/e09_rede",
         "source": "GIT",
-        "base_parameters": {"jira_host": "https://<site>.atlassian.net", "git_host": "<https://host_do_git>"}
+        "base_parameters": {"jira_host": "", "git_host": "<https://host_do_git>"}
       }
     }
   ]

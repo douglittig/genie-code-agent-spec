@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 FASES = ("triagem", "spec", "adr", "plano", "design", "build")
+FONTES = ("tabela", "api")
 OBRIGATORIOS = ("catalogo_dev", "schema_fabrica", "jira", "segredos", "git", "fases_habilitadas")
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 PLACEHOLDER_RE = re.compile(r"<[^<>]+>")
@@ -37,10 +38,51 @@ def carrega(raiz=None, arquivo="variaveis.json"):
         ruins = [f for f in cfg["fases_habilitadas"] if f not in FASES]
         if ruins:
             raise ValueError(f"{caminho}: fases desconhecidas em fases_habilitadas: {ruins}")
+        erros = _confere_jira(cfg)
+        if erros:
+            raise ValueError(f"{caminho}: {'; '.join(erros)}")
     sobrou = [k for k, v in _folhas(cfg) if isinstance(v, str) and PLACEHOLDER_RE.search(v)]
     if sobrou:
         raise ValueError(f"{caminho}: placeholder não preenchido em {', '.join(sobrou)}")
     return cfg
+
+
+def _confere_jira(cfg):
+    erros = []
+    for bloco, campo in (("jira", "comenta"), ("disparo", "ligado")):
+        v = (cfg.get(bloco) or {}).get(campo, False)
+        if not isinstance(v, bool):  # "false", entre aspas, seria verdadeiro
+            erros.append(f"{bloco}.{campo} precisa ser true ou false, sem aspas")
+    if fonte(cfg) not in FONTES:
+        erros.append(f"jira.fonte desconhecida: {fonte(cfg)!r} (use {' ou '.join(FONTES)})")
+    if disparo_ligado(cfg):
+        if fonte(cfg) != "tabela":
+            erros.append("disparo.ligado só vale com jira.fonte = tabela; com a API, quem dispara é a automação do Jira")
+        try:
+            disparo_max(cfg)
+        except ValueError as e:
+            erros.append(str(e))
+    return erros
+
+
+def fonte(cfg):
+    """De onde a issue vem: "tabela" (padrão) ou "api"."""
+    return cfg["jira"].get("fonte", "tabela")
+
+
+def comenta_no_jira(cfg):
+    return cfg["jira"].get("comenta", False) is True
+
+
+def disparo_ligado(cfg):
+    return (cfg.get("disparo") or {}).get("ligado", False) is True
+
+
+def disparo_max(cfg):
+    n = (cfg.get("disparo") or {}).get("max_por_ronda", 5)
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ValueError("disparo.max_por_ronda precisa ser um inteiro a partir de 1")
+    return n
 
 
 def _folhas(d, prefixo=""):

@@ -8,7 +8,7 @@ CLASSES = {"critica": {"ativos": ["prod.financeiro.*"]}}
 
 
 def resposta(**campos):
-    obj = {"issue_id": "DADOS-12", "sinal": "sinal", "tamanho": "S", "diagnostico": "filtro errado",
+    obj = {"issue_id": "DADOS-12", "sinal": "sinal", "tamanho": "S", "diagnostico": "o filtro de vendas.pedidos inclui status cancelado",
            "confianca": "alta", "ativos": ["dev.vendas.pedidos"],
            "criterios": [{"id": "C1", "texto": "QUANDO o status for cancelado, o sistema DEVE excluir o pedido"}]}
     obj.update(campos)
@@ -69,6 +69,23 @@ class GateTriagem(unittest.TestCase):
         r = triagem.confere(resposta(sinal="ruido", criterios=[]), "DADOS-12", CLASSES)
         self.assertTrue(r["ok"])
         self.assertFalse(r["segue"])
+
+    def test_diagnostico_vazio_ou_curto_nao_passa(self):
+        for d in ("", "filtro errado", " " * 40):
+            self.assertFalse(triagem.confere(resposta(diagnostico=d), "DADOS-12", CLASSES)["ok"], repr(d))
+
+    def test_segredo_na_resposta_descarta_sem_repetir_o_valor(self):
+        token = "ATATT3x" + "Ab1_" * 8
+        for bruto in (resposta(diagnostico=f"achei {token} no notebook de carga"),
+                      resposta(ativos=[token]),
+                      resposta(diagnostico=f"achei {token} no notebook").replace("ATATT", "\\u0041TATT"),
+                      f"não é json {token}"):
+            r = triagem.confere(bruto, "DADOS-12", CLASSES)
+            self.assertFalse(r["ok"])
+            self.assertFalse(r["segue"])
+            self.assertIsNone(r["triagem"])
+            self.assertIn("token da Atlassian", r["erros"][0])
+            self.assertNotIn(token[5:], json.dumps(r) + triagem.comentario(r))
 
     def test_comentario_marca_sugestao(self):
         texto = triagem.comentario(triagem.confere(resposta(), "DADOS-12", CLASSES), "https://exemplo/run/1")

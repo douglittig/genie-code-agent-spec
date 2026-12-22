@@ -25,4 +25,5 @@ está em `fabrica/README.md` e em `fabrica/degraus/`.
 - Deploy em dev: `cd fabrica && databricks bundle deploy -t dev`
 - Jobs agendados (linha de base, Job B): target `fabrica`, deploy só pelo CI a partir da `main`
 - Disparo manual do Job A: `databricks jobs run-now --json '{"job_id": <job_a_id>, "job_parameters": {"issue_id": "<PROJ-1>", "fase": "triagem"}}'`
+- Parar a fábrica: `fabrica/degraus/1-triagem.md`, seção "Como parar a fábrica"
 - Gates do SDD: `PYTHONPATH=<git_folder_sdd_gates>/gates python3 -m sdd_gates <gate>`

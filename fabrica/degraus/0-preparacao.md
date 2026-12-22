@@ -19,12 +19,15 @@ Estes itens dependem de outra pessoa e costumam demorar. Peça todos no primeiro
 | Pedir a | O quê | Passo |
 |---|---|---|
 | Admin do workspace | Genie Code ligado em Agent mode, com a tarefa **Genie Code** disponível em Jobs | E1 |
-| Admin do workspace | 4 service principals, os papéis e os segredos OAuth deles | 0.4 |
+| Admin do workspace | 3 service principals, os papéis e os segredos OAuth deles | 0.4 |
 | Admin do workspace | A compute policy, se ele não deixar criar job cluster sem uma | 0.4 |
-| Dono do `<catalogo_dev>` | 3 schemas, 1 Volume, 2 tabelas e os grants | 0.3, 0.5 |
-| Admin do Jira | 2 tokens de conta técnica, um só leitura e um que comenta; a regra de automação fica para o degrau 1 | 0.6, 1.7 |
+| Dono do `<catalogo_dev>` | 3 schemas, 1 Volume, 4 tabelas, 4 views e os grants | 0.3, 0.5 |
+| Dono da extração do Jira | As issues em tabela, com o changelog e os comentários; `SELECT` nelas para quem cria a view | 0.3 |
+| Admin da conta | Um orçamento com alerta para o gasto do Genie Code | 0.4 |
 | Admin do Git | `<repo_fabrica>` privado e 2 tokens só leitura (`<repo_fabrica>` e `<repo_time>`) | 0.2, 0.6, 0.7 |
-| Rede e account admin | Saída liberada só para Jira, Git e o que o Databricks exige | 0.1 |
+| Rede e account admin | Saída liberada só para o Git e o que o Databricks exige (e o Jira, se a fábrica usar a API dele); regra de entrada para o CI | 0.1 |
+
+**Token do Jira não está na lista.** No padrão, a issue vem de tabelas do Unity Catalog, que uma extração do Jira mantém, e a triagem sai em outra tabela: a fábrica não fala com o Jira. A API é a alternativa, no [passo 0.6](#06--segredos-admin).
 
 Só GitHub e Bitbucket Cloud têm leitura de PR pronta (`fabrica_core/git_api.py`). Com outro provedor, a linha de base e o E12 param com uma mensagem que diz isso; o degrau 1 não depende deles.
 
@@ -36,8 +39,8 @@ O degrau 3 exige a saída de rede fechada. São duas travas, porque uma não cob
 
 | Compute | Trava | Libera | Quem faz |
 |---|---|---|---|
-| Clássico | Firewall ou proxy de saída na rede do workspace, na sua nuvem ([AWS](https://docs.databricks.com/aws/en/security/network/classic/customer-managed-vpc#configure-a-firewall-and-outbound-access)) | Os endereços que o Databricks exige, o Jira, o Git e o CI | Time de rede ou nuvem |
-| Serverless | [Network policy](https://docs.databricks.com/aws/en/security/network/serverless-network-security/network-policies) de egress em modo restrito; exige o plano Enterprise | Só o Jira | Account admin |
+| Clássico | Firewall ou proxy de saída na rede do workspace, na sua nuvem ([AWS](https://docs.databricks.com/aws/en/security/network/classic/customer-managed-vpc#configure-a-firewall-and-outbound-access)) | Os endereços que o Databricks exige, o Git e o CI; o Jira, só com a API dele | Time de rede ou nuvem |
+| Serverless | [Network policy](https://docs.databricks.com/aws/en/security/network/serverless-network-security/network-policies) de egress em modo restrito; exige o plano Enterprise | Nada; o Jira, só com a API dele | Account admin |
 
 A policy continua necessária mesmo com os jobs em clássico: o agente pode rodar em serverless ou abrir uma sessão nele.
 
@@ -45,6 +48,8 @@ As duas travas valem para o workspace inteiro. Decida, com quem cuida delas, ent
 
 - um **workspace dedicado** à fábrica;
 - **regras negociadas** para o workspace atual.
+
+**Peça junto a regra de entrada.** No plano Enterprise, a API do workspace passa a recusar chamada de fora sem regra de rede: já vale em conta criada desde 17/12/2026 e chega às demais a partir de 15/03/2027. Isso atinge o CI do clone, que faz o deploy, e a automação do Jira, se você a usar.
 
 Enquanto as travas não existem, rode só experimento e issue de teste, sem dado sensível. O E9 mede as duas, e é pré-requisito do degrau 1.
 
@@ -83,12 +88,28 @@ O Job A lê os gates deste repo, então quem escreve na `main` decide o que o ga
 3. Abra PR.
 4. Depois do merge, refaça o passo 1.3 (commit novo do Job A).
 
-## 0.3 · Schemas, Volume e tabelas (Admin)
+## 0.3 · Schemas, Volume, tabelas e issues (Admin)
 
 Rode, num SQL warehouse ou notebook, com os `<placeholder>` trocados:
 
 1. [`sql/0_objetos.sql`](sql/0_objetos.sql) cria os schemas `<schema_sandbox>`, `<schema_clones>` e `fabrica`, o Volume `patches` e desliga a predictive optimization nos dois primeiros (D8).
-2. [`sql/0_tabelas.sql`](sql/0_tabelas.sql) cria `fabrica.execucoes` e `fabrica.linha_base`. O DDL sai do código, e um teste confere que bate.
+2. [`sql/0_tabelas.sql`](sql/0_tabelas.sql) cria `execucoes`, `linha_base`, `triagens` e `decisoes_triagem`, e duas views por onde o time compara a decisão dele com a da fábrica.
+3. [`sql/0_issues.sql`](sql/0_issues.sql) cria as views `issues` e `issues_fabrica` por cima das tabelas da sua extração. **É um modelo:** troque o nome das colunas de origem. Rode as duas consultas do fim dele e só siga com `repetidas` = 0.
+
+### O que a extração do Jira precisa trazer
+
+| Precisa | Para quê | Se faltar |
+|---|---|---|
+| Chave, título, descrição, labels, status, criação e `accountId` de quem criou | Entrada e linha de base | A fábrica não roda |
+| **Changelog inteiro da issue**, com `accountId` de quem mudou | Saber **quem pôs a label** e quando o status mudou | A entrada recusa toda issue; a linha de base perde Plan e Build |
+| Comentários, com `accountId` do autor | O agente ler as respostas do time na issue | Só isso: a triagem roda sem eles |
+
+- **Changelog, não SCD.** Guardar uma foto da issue a cada extração mostra que a label apareceu, mas não quem a pôs, e só vale da primeira foto em diante. O changelog da API do Jira tem o autor e traz o passado inteiro. É ele que impede uma pessoa qualquer de disparar o agente.
+- **A identidade da extração fica só na extração.** Não a use como SP da fábrica: ela tem o token do Jira, que o agente passaria a alcançar.
+- **Token pessoal e MCP pessoal não entram em job.** Servem para você usar o Genie Code na UI.
+- **Ligue o aviso de falha no job da extração.** Se ela parar, a fábrica continua verde e sem issue nova.
+
+### Pasta de trabalho
 
 Crie também a `<pasta_trabalho>`, a pasta do workspace onde o agente escreve. A permissão sai depois que o `<sp_agente>` existir (0.4):
 
@@ -106,8 +127,8 @@ O `fabrica_core` e o `sdd_gates` só usam a biblioteca padrão, então o `<volum
 ```bash
 databricks service-principals create --display-name fabrica-agente     # <sp_agente>
 databricks service-principals create --display-name fabrica-entrega    # <sp_entrega>
-databricks service-principals create --display-name fabrica-disparo    # <sp_disparo>
 databricks service-principals create --display-name fabrica-ci         # bundle.sp_deploy
+# <sp_disparo> só se a automação do Jira for disparar (degrau 1, passo 1.9).
 # <sp_preparo> no degrau 3; <sp_revisor> só se houver degrau S.
 ```
 
@@ -116,7 +137,9 @@ Anote o `applicationId` de cada um em `ambiente/variaveis.json`, nos lugares ind
 - **Run as:** o papel **Service principal: User** é exigido de quem põe o SP como *Run as*. Na UI, é a página do SP, aba de permissões. São dois casos:
   - você, que cria o Job A e os jobs de teste: em `<sp_agente>` e em `<sp_entrega>`;
   - o `fabrica-ci`, que faz o deploy do Job B e da linha de base: em `<sp_entrega>`.
-- **Segredo do CI:** na página do `fabrica-ci`, gere o segredo OAuth que vai para o CI no passo 0.10.
+- **Segredo do CI:** na página do `fabrica-ci`, gere o segredo OAuth que vai para o CI no passo 0.10, com os escopos `workspace`, `jobs` e `access-management` (o deploy grava a permissão dos jobs) e nível **Full access**. A UI não oferece mais `all-apis` desde 17/12/2026. Os três saem da [lista de escopos](https://docs.databricks.com/api/workspace/scopes); se o deploy acusar falta de outro, acrescente no segredo e no modelo do CI, e anote.
+- **Prazo do segredo:** escolha o prazo ao gerar (até 1 ano) e anote a rotação em `ambiente/decisoes.md`. Sem prazo, ele vence em 14 dias em conta criada desde 17/12/2026, e nas demais a partir de 15/03/2027.
+- **Teto de gasto:** o SP paga o Genie Code desde o primeiro uso, porque a franquia mensal é por usuário. Peça ao admin da conta um orçamento com alerta, filtrado pela tag `databricks-product: genie`. Cuidado com **Block usage** num limite compartilhado: ele bloqueia todo mundo daquele escopo, não só a fábrica. E a contagem atrasa: o orçamento avisa, não segura o gasto no centavo.
 - **Quem opera:** crie um grupo com quem vai disparar os jobs à mão e ponha o nome dele em `bundle.grupo_operacao`. O deploy dá a ele permissão de rodar os jobs do target `fabrica`, e nada além disso. Não use `admins`.
 - **Compute policy:** se o workspace só deixa criar job cluster com uma, ponha o ID em `bundle.policy_id` e acrescente `"policy_id": "<id>"` em cada `new_cluster` dos JSON de job deste roteiro. Se ela exigir tags ou fixar máquina, ajuste os `new_cluster` do mesmo jeito.
 - **Genie Code:** só o `<sp_agente>` usa. Os outros SPs não recebem esse acesso.
@@ -125,9 +148,31 @@ Anote o `applicationId` de cada um em `ambiente/variaveis.json`, nos lugares ind
 
 ## 0.5 · Grants (Admin)
 
-Rode [`sql/0_grants.sql`](sql/0_grants.sql). Ele dá só o que a tabela de identidades do handoff (seção 3) permite. A consulta `SHOW GRANTS` no fim confere: nenhum dos dois SPs pode ter `ALL PRIVILEGES` nem `MANAGE`.
+Rode [`sql/0_grants.sql`](sql/0_grants.sql). Ele dá só o que a tabela de identidades do handoff (seção 3) permite. No schema `fabrica`, o `<sp_agente>` lê uma view só, a `issues_fabrica`: as issues que alguém marcou com a label. O `<grupo_time_piloto>` é quem vai gravar a decisão humana no degrau 1. A consulta `SHOW GRANTS` no fim confere: nenhum dos dois SPs pode ter `ALL PRIVILEGES` nem `MANAGE`.
 
 ## 0.6 · Segredos (Admin)
+
+Cada scope tem um SP dono, com ACL só para ele. Os nomes das chaves são os de `segredos` em `variaveis.json`. No padrão, há um segredo só, o token de Git da linha de base:
+
+```bash
+databricks secrets create-scope <scope_entrega>
+databricks secrets put-secret <scope_entrega> git-leitura-repo-time    # pede o valor; fica fora do histórico
+databricks secrets put-acl <scope_entrega> <application_id_sp_entrega> READ
+databricks secrets list-acls <scope_entrega>
+```
+
+O `<sp_agente>` não pode aparecer nesse ACL. Quem cria o scope fica com `MANAGE` nele. Tire esse acesso de quem não administra a fábrica.
+
+### Alternativa: falar com a API do Jira
+
+Pule esta parte se `jira.fonte` é `"tabela"` e `jira.comenta` é `false`, como vem no modelo. Ela vale em dois casos, que são independentes:
+
+| Em `variaveis.json` | O que muda | Token |
+|---|---|---|
+| `jira.fonte`: `"api"` | O Job A e a linha de base leem a issue pela API | Leitura, no `<scope_leitura>`; a linha de base usa o de entrega |
+| `jira.comenta`: `true` | O Job B também comenta a triagem na issue | Entrega, no `<scope_entrega>` |
+
+Preencha também `jira.host`, `jira.usuario_leitura` e `jira.usuario_entrega`.
 
 O token do Jira é de uma **conta técnica**, com acesso só ao projeto `<PROJ>`. O token não restringe projeto por si: quem restringe é a permissão da conta. Há dois tipos, e o tipo decide o `jira.host` de `variaveis.json`:
 
@@ -142,38 +187,38 @@ Os dois tokens usam o mesmo `jira.host`, então crie os dois do mesmo tipo. O `<
 curl -sS -u '<e-mail da conta técnica>' '<jira.host>/rest/api/3/issue/<PROJ-1>?fields=summary'
 ```
 
-Cada scope tem um SP dono, com ACL só para ele. Os nomes das chaves são os de `segredos` em `variaveis.json`.
-
 ```bash
 # Leitura: token Jira só leitura. O agente alcança este token (risco aceito, seção 3).
 databricks secrets create-scope <scope_leitura>
 databricks secrets put-secret <scope_leitura> jira-leitura          # pede o valor; fica fora do histórico
 databricks secrets put-acl <scope_leitura> <application_id_sp_agente> READ
 
-# Entrega: Jira que comenta e token Git só leitura no <repo_time>.
-databricks secrets create-scope <scope_entrega>
-databricks secrets put-secret <scope_entrega> jira-entrega
-databricks secrets put-secret <scope_entrega> git-leitura-repo-time
-databricks secrets put-acl <scope_entrega> <application_id_sp_entrega> READ
-
 databricks secrets list-acls <scope_leitura>
-databricks secrets list-acls <scope_entrega>
-```
 
-O `<sp_agente>` não pode aparecer no ACL do `<scope_entrega>`. Quem cria o scope fica com `MANAGE` nele. Tire esse acesso de quem não administra a fábrica.
+# Entrega: Jira que comenta. O scope já existe.
+databricks secrets put-secret <scope_entrega> jira-entrega
+```
 
 ## 0.7 · Credencial de Git do `<sp_agente>` (Admin)
 
 O Job A lê os notebooks do `<repo_fabrica>` por Git remoto, com a credencial de Git do *Run as*. Essa credencial **só lê** o `<repo_fabrica>`, porque o agente a alcança.
 
 1. No provedor de Git, crie um token só leitura do `<repo_fabrica>`.
-2. Gere um segredo OAuth do `<sp_agente>` na página do SP e monte um perfil temporário da CLI com ele.
+2. Gere um segredo OAuth do `<sp_agente>` na página do SP, com o escopo `workspace` e o menor prazo. Monte um perfil temporário em `~/.databrickscfg`. Sem a linha `scopes`, a CLI pede `all-apis` e o login falha:
+   ```ini
+   [<perfil_sp_agente>]
+   host          = https://<workspace>
+   client_id     = <application_id_sp_agente>
+   client_secret = <segredo>
+   auth_type     = oauth-m2m
+   scopes        = workspace
+   ```
 3. Com esse perfil, registre a credencial: `databricks git-credentials create <provedor> --git-username <usuario> --personal-access-token <token> -p <perfil_sp_agente>`.
-4. Apague o segredo OAuth do SP depois e anote a rotação do token em `ambiente/decisoes.md`.
+4. Apague o segredo OAuth do SP e o perfil depois, e anote a rotação do token em `ambiente/decisoes.md`.
 
 ## 0.8 · Fechar `ambiente/` e criar os Git Folders (Você)
 
-Com os IDs do passo 0.4 e o `jira.host` do 0.6 em mãos, termine `ambiente/variaveis.json` e confira. O comando recusa `<placeholder>` esquecido e variável do bundle vazia. O que ainda não tem valor, como o bloco `git` antes de escolher o `<repo_time>`, fica `""`:
+Com os IDs do passo 0.4 em mãos, termine `ambiente/variaveis.json` e confira. O comando recusa `<placeholder>` esquecido e variável do bundle vazia. O que ainda não tem valor, como o bloco `git` antes de escolher o `<repo_time>`, fica `""`:
 
 ```bash
 python3 fabrica/bundle_vars.py
@@ -213,10 +258,12 @@ Siga o [kit de experimentos](../experimentos/README.md). No degrau 0, rode E1, E
    databricks bundle deploy -t dev
    ```
    Na pasta do deploy, confira que `files/ambiente/variaveis.json` subiu.
-3. **CI do clone:** copie o modelo de [`exemplos/ci/`](../exemplos/ci/) (GitHub Actions ou Bitbucket Pipelines), com o nome que está no cabeçalho dele. Guarde nos segredos do repositório o host e o OAuth M2M do `fabrica-ci`. Daí em diante, o target `fabrica` só sobe pelo CI, a partir da `main`.
+3. **CI do clone:** copie o modelo de [`exemplos/ci/`](../exemplos/ci/) (GitHub Actions ou Bitbucket Pipelines), com o nome que está no cabeçalho dele. Guarde nos segredos do repositório o host e o OAuth M2M do `fabrica-ci`. O modelo escreve o perfil da CLI com os escopos do passo 0.4; mudou o segredo, mude lá também. Daí em diante, o target `fabrica` só sobe pelo CI, a partir da `main`.
 4. **Primeiro run no target `fabrica`:** depois do deploy pelo CI, alguém do `grupo_operacao` dispara `fabrica-linha-base` pela UI (**Run now**). Confira as linhas de `<catalogo_dev>.fabrica.linha_base`.
 
 O Job B (`fabrica-entrega`) sobe nesse mesmo deploy, **pausado**: o Job A ainda não existe. Ele é ligado no degrau 1, passo 1.8.
+
+A saída do run traz também `fracao_reverts`, a fração de PRs que desfazem outro. É o ponto de partida da meta de qualidade. Só conta o revert feito pelo botão do GitHub ou do Bitbucket; o que o time desfaz à mão fica de fora, e isso vai anotado junto.
 
 A linha de base mede Plan, Build, Review e o ponta a ponta. Para cada etapa que ela não lê, anote em `ambiente/decisoes.md` de onde vem o número e quem o mede:
 
@@ -241,21 +288,25 @@ A linha de base mede Plan, Build, Review e o ponta a ponta. Para cada etapa que 
 |---|---|---|
 | `placeholder não preenchido em …` | Valor do modelo esquecido em `ambiente/`, ou o SHA do job é anterior ao preenchimento | Preencha, mescle e fixe o SHA novo |
 | `não achei a raiz do clone` ou `ambiente/` não encontrado | `ambiente/` fora do commit (faltou `git add -f`) ou do deploy | `git ls-files ambiente` no clone; no bundle, confira `sync.include` |
-| O cluster é recusado por causa do modo de acesso | O workspace ou a policy não aceita um nó só com `USER_ISOLATION` | Troque por `"data_security_mode": "SINGLE_USER"` e `"single_user_name": "<application ID do Run as>"` e anote |
+| O cluster é recusado por causa do modo de acesso | O workspace ou a policy não aceita um nó só com `USER_ISOLATION` | Troque por `"data_security_mode": "SINGLE_USER"` e `"single_user_name": "<application ID do Run as>"` e anote. Nesse modo, [ler uma view](https://docs.databricks.com/aws/en/compute/dedicated-limitations) pede `SELECT` nas tabelas de origem (runtime até 15.3) ou workspace com serverless: prefira gravar `issues` e `issues_fabrica` como **tabelas**, com as mesmas colunas, no fim da extração |
 | Falta de permissão para criar cluster | A identidade não pode criar cluster sem policy | Compute policy (passo 0.4). Nunca `allow-cluster-create` para o `<sp_agente>` |
 | `CERTIFICATE_VERIFY_FAILED` | Proxy da rede que inspeciona TLS | Instale o certificado da rede no cluster por init script |
 | Tempo esgotado ao chamar Jira ou Git | Firewall, ou saída só por proxy | Libere o host. Com proxy, defina `HTTPS_PROXY` e `NO_PROXY` (com o host do workspace) em `spark_env_vars` do cluster |
+| `faltam as colunas …` ou `precisa ser ARRAY` | A view `issues` não segue o contrato | Ajuste a view pelo [`sql/0_issues.sql`](sql/0_issues.sql); os nomes e os tipos da direita não mudam |
+| O login OAuth falha com erro de escopo (`invalid_scope`) | A CLI pediu `all-apis`, e o segredo é restrito | Perfil com a linha `scopes` (passo 0.7) |
+| Funcionava e o OAuth passou a recusar | Segredo vencido: sem prazo escolhido, dura 14 dias | Gere outro com prazo e anote a rotação |
 | Jira responde 401 ou 404 com token certo | `jira.host` do outro tipo de token, ou conta sem acesso ao projeto | Refaça o `curl` do passo 0.6 |
 
 ## Aceite
 
 - [ ] E1, E2, E3, E7, E8, E9, E10, E11 e E12 registrados em `ambiente/experimentos.md`, com evidência.
 - [ ] Nenhuma condição de parada aberta.
+- [ ] As consultas de conferência do `0_issues.sql`: nenhuma issue repetida, e `historico_completo` verdadeiro nas issues com a label.
 - [ ] CI do clone rodando os testes em todo PR e fazendo o deploy do target `fabrica` depois do merge.
 - [ ] `fabrica-linha-base` rodou no target `fabrica`.
 - [ ] Em `ambiente/decisoes.md`: a etapa que mais espera e o dono dela.
 - [ ] Em `ambiente/decisoes.md`: a meta de velocidade (issue criada → PR mesclado, com o alvo da mediana e a fração de PR sem chave).
-- [ ] Em `ambiente/decisoes.md`: a meta de qualidade (merge sem arrependimento em 30 dias).
+- [ ] Em `ambiente/decisoes.md`: a meta de qualidade (merge sem arrependimento em 30 dias), com a fração de reverts de hoje.
 - [ ] Em `ambiente/decisoes.md`: a ordem dos degraus (D12).
 
 Próximo: [degrau 1](1-triagem.md).

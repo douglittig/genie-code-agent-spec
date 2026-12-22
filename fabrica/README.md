@@ -1,13 +1,13 @@
 # fabrica · a fábrica agêntica de dados (v3)
 
-Código da fábrica descrita no [handoff](../docs/fabrica-agentica/handoff-genie-code.md): os jobs que levam uma issue do Jira até um PR, com o Genie Code escrevendo e gates por código decidindo. O framework traz só código genérico. Quem adota roda tudo de um **clone privado**, com os valores reais em `ambiente/` (D15).
+Código da fábrica descrita no [handoff](../docs/fabrica-agentica/handoff-genie-code.md): os jobs que levam uma issue do Jira até um PR, com o Genie Code escrevendo e gates por código decidindo. A issue vem de uma tabela do Unity Catalog, mantida por uma extração do Jira; a API do Jira é a alternativa. O framework traz só código genérico. Quem adota roda tudo de um **clone privado**, com os valores reais em `ambiente/` (D15).
 
 ## Status
 
 | Degrau | O que é | Aqui |
 |---|---|---|
 | 0 · Preparação | Identidades, segredos, tabelas, experimentos, linha de base | ✅ roteiro, SQL, kit de experimentos, job `fabrica-linha-base` |
-| 1 · Triagem só leitura | Job A (entrada → triagem → gate_contrato) e Job B (comenta e grava `execucoes`) | ✅ notebooks, prompt, schema, Job B no bundle, roteiro |
+| 1 · Triagem só leitura | Job A (entrada → triagem → gate_contrato) e Job B (grava `triagens` e `execucoes`, dispara issue nova) | ✅ notebooks, prompt, schema, views da issue, Job B no bundle, roteiro |
 | 2, 3, 4, S | Detecção, redator e executor, entrega e medição, revisor em sombra | ⏳ só no handoff: dependem do resultado dos experimentos |
 
 ## Por onde começar
@@ -22,7 +22,8 @@ Código da fábrica descrita no [handoff](../docs/fabrica-agentica/handoff-genie
 ```
 fabrica/
 ├── fabrica_core/        # núcleo em Python puro (só biblioteca padrão): contrato, sanitização,
-│                        # Jira, Git, Jobs API, triagem, entrada, entrega, linha de base
+│                        # issue por tabela, Jira, Git, Jobs API, triagem, entrada, entrega,
+│                        # disparo, linha de base
 ├── notebooks/           # notebooks do Job A (entrada, gate_contrato), do Job B (entrega) e da linha de base
 ├── schemas/             # contratos JSON das saídas do agente (triagem.json)
 ├── prompts/             # prompts das tarefas Genie Code, versionados, colados na UI (D9)
@@ -39,7 +40,7 @@ fabrica/
 
 - **Job A**, com Run as `<sp_agente>`: lê os notebooks por **Git remoto, fixado num SHA** do clone privado. O agente roda com o mesmo acesso do job e não consegue mudar esse commit (D7). Cada notebook põe `fabrica/` no `sys.path` (`notebooks/_caminho.py`) e importa o `fabrica_core`.
 - **Job B e linha de base**, com Run as `<sp_entrega>`: sobem pelo **bundle**, que leva `fabrica/` e `ambiente/` juntos (`sync.paths`). O target `fabrica` só recebe deploy do CI, a partir da `main` do clone.
-- **Decisão em duas pontas:** o gate do Job A decide e sai com JSON. O Job B confere o job, o commit e os gates esperados, lê essa saída pela Jobs API e **refaz a checagem** antes de comentar.
+- **Decisão em duas pontas:** o gate do Job A decide e sai com JSON. O Job B confere o job, o commit e os gates esperados, lê essa saída pela Jobs API e **refaz a checagem** antes de gravar.
 
 ## Testes
 
@@ -50,7 +51,7 @@ uv run --no-project --python 3.10 python -m unittest discover -s tests -t .   # 
 ```
 
 Os testes não precisam de workspace, e cobrem três frentes:
-- **o núcleo:** contra respostas gravadas de Jira, Git e Jobs API;
+- **o núcleo:** contra respostas gravadas de Jira, Git e Jobs API, e linhas de tabela como o Spark as devolve;
 - **os notebooks:** se cada `modulo.funcao` do núcleo chamada neles existe;
 - **os modelos de `ambiente/`:** se carregam depois de preenchidos.
 
@@ -61,4 +62,5 @@ A CI do framework ([`fabrica.yml`](../.github/workflows/fabrica.yml)) roda os te
 - **Valor real só em `ambiente/`, no clone privado.** No framework, todo host, catálogo, job, pessoa e ID é `<placeholder>`. O `.gitignore` ignora `ambiente/`, e no clone ele entra com `git add -f` uma vez.
 - **O clone nunca faz push para o framework.** Melhoria genérica nasce no framework, por PR, e chega ao clone por merge de uma versão nova.
 - **Mudou o que o Job A roda:** suba a versão (prompt no cabeçalho, núcleo em `fabrica_core/__init__.py`), aponte o Job A para o SHA novo e atualize `job_a.commit` (degrau 1, passo 1.3).
+- **As colunas da view `issues` também são um contrato.** Mudou `fabrica_core/issues_tabela.py`: mude `degraus/sql/0_issues.sql` junto (um teste confere os nomes) e avise quem adota, que tem a view adaptada.
 - **Schema e gate são um contrato.** Mudou `schemas/triagem.json`: mude `fabrica_core/triagem.py`, o prompt e os testes juntos.

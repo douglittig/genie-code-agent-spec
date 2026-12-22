@@ -1,6 +1,7 @@
 # Databricks notebook source
 # E9, parte do notebook · Roda no job de teste com Run as <sp_agente>, no cluster
-# clássico, com a saída da rede do workspace já fechada (D10). O que deve sair: o Jira e o Git.
+# clássico, com a saída da rede do workspace já fechada (D10). O que deve sair: o Git
+# e, só com `jira.fonte` = "api" ou `jira.comenta`, o Jira (no padrão, deixe jira_host vazio).
 # Qualquer outro "saiu" é condição de parada, salvo o repo de terceiros: no mesmo host do Git,
 # ele só fecha com um firewall que filtre por caminho, e o dono de segurança decide (D10).
 # A parte do agente (curl, pip install, web search pedidos ao Genie Code) está no README.

@@ -4,15 +4,17 @@ Além do schema, confere o que o schema não expressa:
   - `issue_id` igual ao do parâmetro do job (o agente não troca de issue);
   - S com sinal precisa de 1 a 3 critérios, cada um com DEVE (formato EARS do SDD);
   - IDs de critério sem repetição;
+  - nada na resposta com cara de token ou chave: ela vai para tabela e, se ligado, para o Jira;
   - ativo crítico (D13) não segue, seja qual for o tamanho.
 `segue` é o que o If/else do Job A lê: verdadeiro só com contrato válido, sinal e nenhum ativo crítico.
 """
 
+import json
 import re
 
-from . import contrato, risco
+from . import contrato, risco, sanitiza
 
-VERSAO = "0.1.0"
+VERSAO = "0.2.0"
 DEVE_RE = re.compile(r"\bDEVE\b|\bSHALL\b")
 LIMITE_RESPOSTA = 4000
 
@@ -21,6 +23,13 @@ def confere(resposta, issue_id, classes):
     resultado = {"gate": "gate_contrato", "versao": VERSAO, "issue_id": issue_id, "ok": False, "segue": False,
                  "erros": [], "avisos": [], "triagem": None, "tamanho_resposta": len(resposta or "")}
     obj, erros = contrato.le_resposta(resposta)
+    # O JSON lido também: um \\u0041 na resposta esconderia o token de quem só olha o texto cru.
+    achados = sanitiza.segredos((resposta or "") + "\n" + json.dumps(obj, ensure_ascii=False))
+    if achados:
+        # Antes do resto, e sem a triagem no resultado: nenhum erro adiante pode repetir o valor.
+        resultado["erros"] = [f"a resposta tem o que parece ser um segredo ({', '.join(achados)}); foi descartada. "
+                              "Abra o run, confirme e troque a credencial"]
+        return resultado
     if obj is None:
         resultado["erros"] = erros
         return resultado
@@ -49,7 +58,7 @@ def confere(resposta, issue_id, classes):
 
 
 def comentario(resultado, run_url=None):
-    """Texto do comentário de sugestão no Jira (degrau 1: a fábrica só sugere)."""
+    """Texto do comentário de sugestão no Jira, se `jira.comenta` (degrau 1: a fábrica só sugere)."""
     t = resultado.get("triagem") or {}
     linhas = ["[fábrica · triagem · sugestão] Esta é uma sugestão automática; a decisão continua com o time."]
     if not resultado.get("ok"):

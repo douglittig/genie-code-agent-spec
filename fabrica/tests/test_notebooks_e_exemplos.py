@@ -144,10 +144,27 @@ class Bundle(unittest.TestCase):
 
 class Sql(unittest.TestCase):
     def test_ddl_do_roteiro_bate_com_o_codigo(self):
-        from fabrica_core import execucoes, linha_base
+        from fabrica_core import execucoes, linha_base, triagens
         sql = (FABRICA / "degraus" / "sql" / "0_tabelas.sql").read_text(encoding="utf-8")
         self.assertIn(execucoes.ddl("<catalogo_dev>.fabrica.execucoes"), sql)
         self.assertIn(linha_base.ddl("<catalogo_dev>.fabrica.linha_base"), sql)
+        self.assertIn(triagens.ddl("<catalogo_dev>.fabrica.triagens"), sql)
+
+    def test_modelo_da_view_tem_as_colunas_do_contrato(self):
+        from fabrica_core import issues_tabela
+        sql = (FABRICA / "degraus" / "sql" / "0_issues.sql").read_text(encoding="utf-8")
+        final = sql.split("\nSELECT CAST(i.<chave_da_issue>", 1)[1].split("\nFROM ", 1)[0]
+        self.assertEqual(re.findall(r"AS (\w+),?(?=\n|$)", final), issues_tabela.NOMES)
+        for nome, tipo in issues_tabela.COLUNAS:
+            for campo in re.findall(r"(\w+): ", tipo):
+                self.assertRegex(sql, rf"'{campo}',\s+CAST\(", f"{nome}.{campo}")
+
+    def test_agente_so_le_a_view_da_fabrica(self):
+        sql = (FABRICA / "degraus" / "sql" / "0_grants.sql").read_text(encoding="utf-8")
+        do_agente = [l for l in sql.splitlines() if l.startswith("GRANT") and ".fabrica" in l and "sp_agente" in l]
+        self.assertEqual(len(do_agente), 2)
+        self.assertIn("GRANT USE SCHEMA ON SCHEMA", do_agente[0])
+        self.assertIn(".fabrica.issues_fabrica TO", do_agente[1])
 
 
 if __name__ == "__main__":

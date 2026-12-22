@@ -76,6 +76,13 @@ class LinhaBase(unittest.TestCase):
         self.assertEqual(por[("10", "review")], 24.0)  # a aprovação depois do merge não conta
         self.assertEqual(resumo["fracao_pr_sem_chave"], 0.5)
 
+    def test_reverts(self):
+        def pr(titulo, branch="x"):
+            return {"id": titulo, "titulo": titulo, "branch": branch, "estado": "mesclado"}
+        prs = [pr('Revert "AB-1 corrige"'), pr("volta atrás", "revert-12-fix/x"), pr("reverte o filtro"), pr("Reverted index scan")]
+        resumo = linha_base.calcula([], prs, {}, [])[1]
+        self.assertEqual((resumo["reverts"], resumo["fracao_reverts"]), (2, 0.5))
+
     def test_mediana_p85(self):
         self.assertEqual(linha_base.mediana_p85([1, 2, 3, 4, 5]), (3, 4.4))
         self.assertEqual(linha_base.mediana_p85([]), (None, None))

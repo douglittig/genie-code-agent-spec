@@ -35,6 +35,13 @@ def run(http, run_id):
     return r
 
 
+def dispara(http, job_id, parametros, token):
+    """run_id do run criado. Com o mesmo `token`, a API devolve o run que já existe, sem criar outro."""
+    r = http.post("/api/2.2/jobs/run-now", {"job_id": int(job_id), "job_parameters": parametros,
+                                             "idempotency_token": token})
+    return r["run_id"]
+
+
 def saida(http, task_run_id):
     return http.get("/api/2.2/jobs/runs/get-output", {"run_id": task_run_id})
 

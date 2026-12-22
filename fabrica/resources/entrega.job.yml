@@ -1,8 +1,10 @@
-# Job B (degrau 1): lê os runs terminados do Job A, confere commit e gates (D7), comenta a
-# triagem no Jira como sugestão e grava em <catalogo_dev>.fabrica.execucoes.
+# Job B (degrau 1): lê os runs terminados do Job A, confere commit e gates (D7) e grava em
+# <catalogo_dev>.fabrica.triagens e execucoes. Com `disparo.ligado`, chama o Job A para cada issue
+# nova; com `jira.comenta`, comenta na issue.
 # Compute clássico, de um nó, como toda a fábrica (D10). Cada ronda sobe um cluster, mesmo sem run
-# novo: por isso é de hora em hora, em dia útil. Nada se perde fora desse horário, porque a ronda
-# olha os últimos `janela_dias`; com pressa, rode à mão. A janela tem de cobrir feriado e fim de semana.
+# novo: por isso é de hora em hora, em dia útil (`entrega_cron`, em ambiente/variaveis.json). Nada
+# se perde fora desse horário, porque a ronda olha os últimos `janela_dias`; com pressa, rode à mão.
+# A janela tem de cobrir feriado e fim de semana.
 # Nunca fixe pause_status aqui: em `dev` o modo development pausa; em `fabrica` quem decide é
 # `entrega_pause_status` (databricks.yml), que começa em PAUSED porque o Job A ainda não existe.
 resources:
@@ -15,7 +17,7 @@ resources:
       tags:
         fabrica: entrega
       schedule:
-        quartz_cron_expression: "0 0 8-18 ? * MON-FRI"
+        quartz_cron_expression: ${var.entrega_cron}
         timezone_id: ${var.timezone}
       job_clusters:
         - job_cluster_key: classico

@@ -35,7 +35,7 @@ A falha também vem do dado (schema que mudou na origem, carga atrasada) e pode 
 
 ## Como fica no Databricks
 
-- **Orquestração:** Lakeflow Jobs, disparado por issue no Jira ou por um job que lê as tabelas `system.*`.
+- **Orquestração:** Lakeflow Jobs, disparado por issue do Jira, lida de tabela, ou por um job que lê as tabelas `system.*`.
 - **Execução:** tarefa Genie Code no job para triagem, implementação e juiz, guiada pelas skills do framework SDD (spec-driven development, [genie-code-agent-spec](https://github.com/douglittig/genie-code-agent-spec)). Dois tipos de gate: os notebooks `fabrica/gate_*.py`, de Git fixado num commit, validam o JSON de cada tarefa, refazem as provas e conferem caminhos e hash; o `sdd-gates`, pacote do framework, valida os artefatos do SDD (spec e tasks).
 - **Segurança:** jobs separados, com um service principal por papel, porque no Lakeflow Jobs a identidade (*Run as*) vale para o job inteiro. O do agente só enxerga o catálogo de dev e grava um patch. O de entrega só lê o patch e abre o PR. Humano aprova PR e deploy.
 - **Medição:** `system.billing.usage` dá o custo, desde que a tarefa de job apareça com uma origem identificável (só a do CLI está documentada; confirmar no degrau 1). Uma tabela própria registra veredito e retrabalho.
@@ -56,7 +56,7 @@ Antes do primeiro agente, medir. De 1 a 3 meses de um time-piloto, por etapa (pl
 | Degrau | O que faz | O que prova | Escreve? |
 |---|---|---|---|
 | 0. Linha de base | Tempo por etapa, dono da etapa que mais espera, meta de velocidade e de qualidade, classes de risco (exploração, rotina, crítica) | Onde o trabalho espera e o ponto de comparação | Não |
-| 1. Triagem | Agente lê a issue e devolve diagnóstico em JSON validado; comenta no Jira | Contrato e custo por execução | Não altera código nem dado |
+| 1. Triagem | Agente lê a issue e devolve diagnóstico em JSON validado, gravado em tabela; o time compara com a decisão dele | Contrato e custo por execução | Não altera código nem dado |
 | S. Revisor em sombra (se o gargalo for review) | Agente revisa os PRs do time e grava o veredito, sem comentar nem bloquear | Se ele pega o que o time pega | Não |
 | 2. Detecção | Job determinístico vigia falha, duração e custo; fora da faixa, chama a triagem e abre issue | Loop de entrada sem humano | Não altera código nem dado |
 | 3. Spec e implementação | Um tamanho por vez: Médio, Pequeno, Grande, Complexo. Agente escreve a spec e, no Grande e no Complexo, o plano e o design; humano aprova cada um num PR. Depois, agente em dev → juiz → patch → outro job abre o PR → humano aprova | Aprovação que o agente não forja, separação de identidades e qualidade do juiz | Só em dev |

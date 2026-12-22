@@ -6,7 +6,7 @@ CREATE SCHEMA IF NOT EXISTS <catalogo_dev>.<schema_sandbox>
 CREATE SCHEMA IF NOT EXISTS <catalogo_dev>.<schema_clones>
   COMMENT 'Fábrica: clones de tabelas sem PII, escritos só pelo <sp_preparo>; o agente só lê.';
 CREATE SCHEMA IF NOT EXISTS <catalogo_dev>.fabrica
-  COMMENT 'Fábrica: execucoes e linha_base, escritas só pelo <sp_entrega>.';
+  COMMENT 'Fábrica: issues lidas, triagens, decisões do time e execuções.';
 
 CREATE VOLUME IF NOT EXISTS <catalogo_dev>.<schema_sandbox>.patches
   COMMENT 'Patches e arquivos que o agente deixa para o Job B (D2).';

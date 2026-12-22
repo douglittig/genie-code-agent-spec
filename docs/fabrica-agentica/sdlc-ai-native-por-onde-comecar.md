@@ -108,7 +108,7 @@ Conferir a lista dois dias antes. Faltou documento ou caso de teste, troca o cas
 
 No modo sombra: avaliar no eval set, deixar o agente avaliar mudanças reais sem agir e comparar com a decisão do time. Na Anthropic, revisores de IA novos começam em sombra, e pessoas aprovam os comentários até confiar. Rodar o eval set de novo a cada mudança de regra, skill ou modelo.
 
-- **Na fábrica:** a sombra é o próprio degrau. O revisor do degrau S lê os PRs do time e grava o veredito, sem comentar nem bloquear. A triagem do degrau 1 comenta só como sugestão, e o humano faz a triagem como antes. O juiz do degrau 3 não é sombra pura, porque reprovado para o run (D6): o humano confere os aprovados no PR e os reprovados no patch.
+- **Na fábrica:** a sombra é o próprio degrau. O revisor do degrau S lê os PRs do time e grava o veredito, sem comentar nem bloquear. A triagem do degrau 1 é gravada só como sugestão, e o time decide antes de vê-la. O juiz do degrau 3 não é sombra pura, porque reprovado para o run (D6): o humano confere os aprovados no PR e os reprovados no patch.
 
 **Comparar e expandir**, depois de 30 dias em produção (no diagrama, a meta de velocidade é sair em 15 dias):
 
