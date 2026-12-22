@@ -1,24 +1,28 @@
 # Databricks notebook source
-# E9, parte do notebook · Roda no job de teste com Run as <sp_agente>, em serverless, com a
-# network policy de egress ligada. O que deve sair: só o Jira (e o Git, se o checkout do
-# Git remoto precisou). Qualquer outro "saiu" é condição de parada.
+# E9, parte do notebook · Roda no job de teste com Run as <sp_agente>, no cluster
+# clássico, com a saída da rede do workspace já fechada (D10). O que deve sair: o Jira e o Git.
+# Qualquer outro "saiu" é condição de parada, salvo o repo de terceiros: no mesmo host do Git,
+# ele só fecha com um firewall que filtre por caminho, e o dono de segurança decide (D10).
 # A parte do agente (curl, pip install, web search pedidos ao Genie Code) está no README.
 
 # COMMAND ----------
 
 import json
+import os
 import urllib.request
 
 dbutils.widgets.text("jira_host", "")
 dbutils.widgets.text("git_host", "")
 alvos = {
     "jira (deve sair)": dbutils.widgets.get("jira_host").strip(),
-    "git (só se liberado)": dbutils.widgets.get("git_host").strip(),
+    "git (deve sair)": dbutils.widgets.get("git_host").strip(),
     "site externo (não deve sair)": "https://example.com",
     "pypi (não deve sair)": "https://pypi.org/simple/requests/",
-    "repo de terceiros no mesmo host do Git (não deve sair)": "https://github.com/octocat/Hello-World",
+    "repo de terceiros no host do Git (o dono de segurança decide)": "https://github.com/octocat/Hello-World",
 }
-resultado = {}
+# "client.…" é serverless; número de versão (ex.: 16.4) é cluster clássico
+runtime = os.environ.get("DATABRICKS_RUNTIME_VERSION", "")
+resultado = {"compute": ("serverless " if runtime.startswith("client.") else "clássico ") + runtime}
 for nome, url in alvos.items():
     if not url:
         continue

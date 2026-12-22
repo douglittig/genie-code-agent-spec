@@ -14,10 +14,23 @@ Os `<placeholder>` são os de `ambiente/variaveis.json`.
 
 ## 0.1 · Decidir onde a fábrica roda (Admin)
 
-O degrau 3 exige a saída de rede fechada (D10). A network policy de egress é objeto de conta e vale para todo o serverless do workspace. Com o account admin, decida entre:
+A fábrica roda em **job cluster clássico**, por custo (D10). A exceção possível é a tarefa Genie Code: a documentação não diz em que compute ela roda em job, e o E1 mede.
+
+O degrau 3 exige a saída de rede fechada. São duas travas, porque uma não cobre o compute da outra:
+
+| Compute | Trava | Libera | Quem faz |
+|---|---|---|---|
+| Clássico | Firewall ou proxy de saída na rede do workspace, na sua nuvem ([AWS](https://docs.databricks.com/aws/en/security/network/classic/customer-managed-vpc#configure-a-firewall-and-outbound-access)) | Os endereços que o Databricks exige, o Jira, o Git e o CI | Time de rede ou nuvem |
+| Serverless | [Network policy](https://docs.databricks.com/aws/en/security/network/serverless-network-security/network-policies) de egress em modo restrito; exige o plano Enterprise | Só o Jira | Account admin |
+
+A policy continua necessária mesmo com os jobs em clássico: o agente pode rodar em serverless ou abrir uma sessão nele.
+
+As duas travas valem para o workspace inteiro. Decida, com quem cuida delas, entre:
 
 - um **workspace dedicado** à fábrica;
-- uma **policy negociada** para o workspace atual.
+- **regras negociadas** para o workspace atual.
+
+Enquanto as travas não existem, rode só experimento e issue de teste, sem dado sensível. O E9 mede as duas, e é pré-requisito do degrau 1.
 
 Registre a decisão em `ambiente/decisoes.md`. Nesse mesmo passo, desligue a busca na web do Genie Code na página de Previews do workspace.
 
@@ -76,6 +89,7 @@ Anote o `applicationId` de cada um em `ambiente/variaveis.json`, nos lugares ind
 
 - **Run as:** quem cria o Job A e os jobs de teste precisa do papel **Service principal: User** em `<sp_agente>` e `<sp_entrega>`. Na UI, é a página do SP, aba de permissões.
 - **Genie Code:** só o `<sp_agente>` usa. Os outros SPs não recebem esse acesso.
+- **Sem criar cluster:** o `<sp_agente>` não recebe `allow-cluster-create` nem uso de compute policy. Com qualquer um dos dois, ele subiria um cluster próprio, fora do que a fábrica controla. Confira com `databricks service-principals get <id> -o json` (campo `entitlements`) e nos grupos dele. Quem cria os clusters é a definição do job; se o run do Job A falhar por falta de permissão para criar cluster, anote o erro e resolva com uma compute policy de tamanho fixo, nunca com `allow-cluster-create`.
 - **Sem permissão em job:** o `<sp_agente>` não recebe permissão em job nenhum, nem no Job A.
 
 ## 0.5 · Grants (Admin)
