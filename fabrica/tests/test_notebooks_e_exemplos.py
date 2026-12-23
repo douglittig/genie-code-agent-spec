@@ -29,6 +29,13 @@ class Notebooks(unittest.TestCase):
         for nb in NOTEBOOKS:
             self.assertTrue(_codigo(nb).startswith("# Databricks notebook source\n"), nb.name)
 
+    def test_exit_fica_fora_da_celula_que_imprime(self):
+        # O exit toma o lugar da saída da célula: o que ela imprimiu não aparece no run.
+        for p in NOTEBOOKS:
+            for celula in p.read_text(encoding="utf-8").split("# COMMAND ----------"):
+                with self.subTest(p.name):
+                    self.assertFalse("notebook.exit(" in celula and "print(" in celula)
+
     def test_chamadas_ao_nucleo_existem(self):
         for nb in NOTEBOOKS:
             arvore = ast.parse(_codigo(nb), filename=str(nb))

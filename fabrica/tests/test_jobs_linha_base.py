@@ -34,8 +34,33 @@ class Jobs(unittest.TestCase):
             self.assertIn(esperado, texto)
 
     def test_run_sem_git(self):
-        desvios, _, _ = jobs.confere(run_(git_source=None), 11, COMMIT, {})
+        desvios, _, _ = jobs.confere(run_(git_source=None), 11, COMMIT, GATE)
         self.assertIn("sem commit de Git", desvios[0])
+
+    def test_commit_so_na_tarefa(self):
+        # A API 2.2 pode devolver `git_source: null` no run e o commit em cada tarefa.
+        def na_tarefa(commit):
+            r = run_(git_source=None)
+            for t in r["tasks"]:
+                t["git_source"] = {"git_commit": commit}
+            return r
+        self.assertEqual(jobs.confere(na_tarefa(COMMIT), 11, COMMIT, GATE)[:2], ([], []))
+        self.assertEqual(jobs.commit_usado(na_tarefa(COMMIT)), COMMIT)
+        self.assertEqual(jobs.confere(na_tarefa("b" * 40), 11, COMMIT, GATE)[0],
+                         ["gates do commit bbbbbbbbbbbb, esperado aaaaaaaaaaaa"])
+        # O run declara o certo, e o gate leu outro.
+        r = na_tarefa("b" * 40)
+        r["git_source"] = {"git_commit": COMMIT}
+        self.assertIn("gates do commit bbbbbbbbbbbb", jobs.confere(r, 11, COMMIT, GATE)[0][0])
+
+    def test_git_fora_do_ar_e_queda(self):
+        # Token vencido ou Git fora do ar: nenhum código rodou, e a issue volta para a fila.
+        caiu = {"status": {"state": "TERMINATED", "termination_details": {"code": "REPOSITORY_CHECKOUT_FAILED", "message": "x"}}}
+        for fonte in (None, {"git_commit": COMMIT}):
+            r = run_(git_source=None)
+            r["tasks"][1] = {**r["tasks"][1], "state": None, "git_source": fonte, **caiu}
+            desvios, falhas, _ = jobs.confere(r, 11, COMMIT, GATE)
+            self.assertEqual((desvios, falhas), ([], ["'gate_contrato' terminou em REPOSITORY_CHECKOUT_FAILED: x"]))
 
     def test_gate_que_nao_veio_do_commit(self):
         # O run declara o commit certo; a tarefa lê outra coisa.

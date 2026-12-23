@@ -52,7 +52,7 @@ def texto(issue, comentarios, cfg):
 def prompt(issue_id, fase, texto_):
     """(prompt inteiro da fase, para o task value `prompt`; motivos para recusar)."""
     p = prompts.monta(fase, issue_id=issue_id, issue_texto=texto_)
-    n = prompts.bytes_no_task_value(p)
-    if n > prompts.LIMITE_BYTES:
-        return p, [f"o prompt ocupa {n} bytes, e um task value aceita {prompts.LIMITE_BYTES}: encurte a issue"]
+    n = prompts.tamanho_em_json(p)
+    if n >= prompts.LIMITE_REFERENCIA:
+        return p, [f"o prompt ocupa {n} caracteres em JSON, e a tarefa do agente só recebe {prompts.LIMITE_REFERENCIA}: encurte a issue"]
     return p, []

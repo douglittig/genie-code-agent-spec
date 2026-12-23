@@ -138,8 +138,8 @@ class Experimentos(ComAmbiente):
     def test_e15_usa_o_prompt_de_verdade_no_tamanho_maximo(self):
         nb = Notebook("experimentos/notebooks/e15_prompt.py", self.raiz)
         self.assertIn(f'"versao_prompt": "{prompts.identidade("triagem")}"', nb.valores["prompt"])
-        self.assertGreater(len(nb.valores["prompt"]), sanitiza.LIMITE_ISSUE)
-        self.assertLess(nb.saida["bytes_no_task_value"], prompts.LIMITE_BYTES)
+        self.assertGreater(nb.saida["em_json"], sanitiza.LIMITE_ISSUE)
+        self.assertLess(nb.saida["em_json"], prompts.LIMITE_REFERENCIA)
         self.assertNotIn("{{", nb.valores["prompt"])
 
 

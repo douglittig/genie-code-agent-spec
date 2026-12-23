@@ -56,7 +56,7 @@ class Prompt(unittest.TestCase):
                 prompts.identidade("triagem")
 
     def test_tamanho_conta_como_json(self):
-        self.assertEqual(prompts.bytes_no_task_value("ç"), len('"\\u00e7"'))
+        self.assertEqual(prompts.tamanho_em_json("ç"), len('"\\u00e7"'))
 
 
 if __name__ == "__main__":

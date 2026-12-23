@@ -69,6 +69,7 @@ Se o E2 mostrou que a resposta precisa ir para o Volume, ajuste o prompt e o `ga
    - `git_source`: a URL do `<repo_fabrica>`, o provedor e o **SHA completo** do commit da `main` conferido no item 1. Use o SHA, não a branch nem a tag (D7).
    - `email_notifications`: o mesmo endereço de `bundle.aviso_email`.
    - `job_clusters`: a máquina e a versão do runtime, as mesmas do bloco `bundle` de `variaveis.json`, nos dois clusters.
+   - `max_concurrent_runs`: quantos runs a cota de núcleos da sua nuvem aguenta. Conte uma máquina por run em andamento, mais uma para o Job B: com 4 núcleos cada, os 3 do modelo pedem 16. O run que passa da cota cai sem rodar. Na dúvida, comece com 1; a fila segura os outros.
 4. Crie o job e anote o ID que a CLI devolve:
    ```bash
    databricks jobs create --json @/caminho/fora/do/repo/job_a.json     # devolve {"job_id": ...}

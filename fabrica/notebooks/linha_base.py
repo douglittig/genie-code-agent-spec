@@ -52,4 +52,7 @@ if linhas:
     spark.createDataFrame(linhas, schema=linha_base.SCHEMA_DDL).createOrReplaceTempView("novas_linhas")
     spark.sql(linha_base.merge(tabela, "novas_linhas"))
 print(json.dumps(resumo, ensure_ascii=False, indent=2))
+
+# COMMAND ----------
+
 dbutils.notebook.exit(json.dumps(resumo))

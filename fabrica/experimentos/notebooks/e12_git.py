@@ -50,4 +50,7 @@ if pr_teste:
     res["experimento"] = "E12+E13"
     res["e13"] = {"pr": repo.pr(pr_teste), "aprovacoes": repo.aprovacoes(pr_teste)}
 print(json.dumps(res, ensure_ascii=False, indent=2, default=str))
+
+# COMMAND ----------
+
 dbutils.notebook.exit(json.dumps(res, ensure_ascii=False, default=str)[:9000])

@@ -57,10 +57,15 @@ class Entrada(unittest.TestCase):
         p, erros = entrada.prompt("DADOS-12", "triagem", "o filtro inclui cancelados")
         self.assertEqual(erros, [])
         self.assertIn("<issue>\no filtro inclui cancelados\n</issue>", p)
-        # Um task value que estoura o limite derruba a tarefa, e pareceria queda de cluster.
-        self.assertIn("49152", entrada.prompt("DADOS-12", "triagem", "ç" * 9000)[1][0])
-        # E o maior texto que a sanitização deixa passar cabe, no pior caso de acentuação.
-        self.assertEqual(entrada.prompt("DADOS-12", "triagem", "ç" * 5000 + "a" * 3000)[1], [])
+        # Acima do limite, a tarefa do agente cai sem rodar, e pareceria queda de cluster.
+        # O limite conta o valor em JSON: 2.000 letras com acento já passam.
+        for longo in ("a" * 9000, "ç" * 2000, '"' * 4000):
+            self.assertIn("só recebe 10000", entrada.prompt("DADOS-12", "triagem", longo)[1][0])
+        # E o maior texto que a sanitização deixa passar cabe, seja qual for o caractere.
+        for c in ("a", "ç", '"', "linha com acentuação\n", "🙂"):
+            t = sanitiza.texto(c * 20000)
+            self.assertLessEqual(sanitiza.tamanho(t), sanitiza.LIMITE_ISSUE)
+            self.assertEqual(entrada.prompt("DADOSLONGOS-123456", "triagem", t)[1], [])
 
 
 def run_(estados=("SUCCESS", "SUCCESS", "SUCCESS")):

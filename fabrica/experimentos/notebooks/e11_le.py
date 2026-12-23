@@ -41,4 +41,7 @@ for t in run_.get("tasks", []):
         item["erro_api"] = str(e)
     resultado["tarefas"].append(item)
 print(json.dumps(resultado, ensure_ascii=False, indent=2))
+
+# COMMAND ----------
+
 dbutils.notebook.exit(json.dumps(resultado, ensure_ascii=False)[:9000])

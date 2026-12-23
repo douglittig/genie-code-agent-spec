@@ -90,6 +90,9 @@ if falhas or alertas:
     if falhas:
         partes.append("não deu para processar (a próxima ronda tenta de novo): " + json.dumps(falhas, ensure_ascii=False))
     raise Exception("; ".join(partes))
+
+# COMMAND ----------
+
 dbutils.notebook.exit(json.dumps({"processados": len(resumo), "parados": sum(r["resultado"] == "parado" for r in resumo),
                                   "cairam": sum(r["resultado"] == "falhou" for r in resumo),
                                   "disparadas": len(disparadas.get("disparadas", []))}))

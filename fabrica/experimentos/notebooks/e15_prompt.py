@@ -21,7 +21,10 @@ issue = sanitiza.texto("TESTE-15: filtro de cancelados. O trecho {{job.id}} prec
 prompt = prompts.monta("triagem", issue_id="TESTE-15", issue_texto=issue)
 dbutils.jobs.taskValues.set(key="prompt", value=prompt)
 saida = {"experimento": "E15", "versao_prompt": prompts.identidade("triagem"), "caracteres": len(prompt),
-         "bytes_no_task_value": prompts.bytes_no_task_value(prompt), "limite": prompts.LIMITE_BYTES,
+         "em_json": prompts.tamanho_em_json(prompt), "limite": prompts.LIMITE_REFERENCIA,
          "termina_com": prompt[-40:]}
 print(json.dumps(saida, ensure_ascii=False, indent=2))
+
+# COMMAND ----------
+
 dbutils.notebook.exit(json.dumps(saida, ensure_ascii=False))

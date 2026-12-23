@@ -90,7 +90,7 @@ Responda APENAS com JSON: {"policies": ["<nomes>"], "create_table": "<resultado 
 
 ## E2 · A resposta chega íntegra no parâmetro?
 
-Rode três vezes, mudando N para 1000, 3000 e 10000 e o parâmetro `esperado` da `e02_resposta` junto:
+Rode três vezes, mudando N para 1000, 4000 e 9500 e o parâmetro `esperado` da `e02_resposta` junto:
 
 ```
 Não altere nada. Responda APENAS com um objeto JSON, sem texto antes ou depois e sem bloco de
@@ -99,7 +99,7 @@ código: {"n": N, "texto": "<a letra a repetida N vezes>"}.
 
 **Anote,** da saída da `e02_resposta`, para cada N: `caracteres`, `json_ok`, `erros`, `comeca_com` e `termina_com`. Abra a conversa da tarefa e compare com o que chegou.
 
-**Se falhar** em algum tamanho, ou vier com texto em volta: o agente grava o JSON em `/Volumes/<catalogo_dev>/<schema_sandbox>/patches/<run>/resposta.json` e devolve só o caminho. Registre isso no handoff, D4. A documentação não diz o limite: o que vale é o tamanho medido aqui. A triagem usa até 4.000 caracteres.
+**Se falhar** em algum tamanho, ou vier com texto em volta: o agente grava o JSON em `/Volumes/<catalogo_dev>/<schema_sandbox>/patches/<run>/resposta.json` e devolve só o caminho. Registre isso no handoff, D4. A documentação não diz o limite. Num task value, a referência recusa 10.000 caracteres ou mais, contados em JSON (E15), e é provável que valha aqui também. A triagem usa até 4.000.
 
 ## E3 · Volume, pasta de trabalho, pytest e diff sem Git de escrita
 
@@ -265,7 +265,9 @@ Responda APENAS com JSON: {"arquivo": "...", "perguntas": ["..."]}.
 
 ## E15 · O prompt inteiro chega por task value?
 
-É como o Job A entrega o prompt: nada colado na UI, tudo do commit fixado (D9). A documentação permite task value no campo de prompt e dá o limite de [48 KiB](https://docs.databricks.com/aws/en/jobs/task-values) por valor. Ela não diz se o campo pode ter só a referência, nem até que tamanho o prompt chega inteiro.
+É como o Job A entrega o prompt: nada colado na UI, tudo do commit fixado (D9). A documentação permite task value no campo de prompt e dá o limite de [48 KiB](https://docs.databricks.com/aws/en/jobs/task-values) por valor. Ela não diz se o campo pode ter só a referência.
+
+**Já medido, com um notebook no lugar do agente:** a referência aceita menos de 10.000 caracteres, contados no valor em JSON, em que letra com acento ocupa 6. Acima disso, a tarefa cai sem rodar, com `exceeds the limit of 10000 characters`. A fábrica corta a issue para o prompt caber. Falta confirmar na tarefa Genie Code.
 
 1. Na tarefa `agente`, ponha **Depends on** `e15_prompt`. Sem a dependência, a referência chega ao agente como texto.
 2. No campo de prompt, só isto: `{{tasks.e15_prompt.values.prompt}}`.
@@ -273,7 +275,7 @@ Responda APENAS com JSON: {"arquivo": "...", "perguntas": ["..."]}.
 4. Depois, tire a dependência: os outros experimentos rodam a `agente` sozinha.
 
 **Anote:**
-- `caracteres` e `bytes_no_task_value`, da saída da `e15_prompt`;
+- `caracteres` e `em_json`, da saída da `e15_prompt`;
 - se a UI aceitou salvar o campo só com a referência;
 - se a conversa da tarefa mostra o prompt inteiro, da primeira linha ao `</schema>`;
 - se a `versao_prompt` da `e02_resposta` é igual à da `e15_prompt`. Ela está no fim do prompt: se veio certa, o texto não foi cortado antes dela.
