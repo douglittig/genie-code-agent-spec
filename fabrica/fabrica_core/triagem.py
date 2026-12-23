@@ -7,6 +7,8 @@ Além do schema, confere o que o schema não expressa:
   - IDs de critério sem repetição;
   - nada na resposta com cara de token ou chave: ela vai para tabela e, se ligado, para o Jira;
   - ativo crítico (D13) não segue, seja qual for o tamanho.
+Diagnóstico e pergunta acima do limite são cortados, com aviso: o run já foi pago, e o texto só é lido
+por gente. Critério comprido continua reprovando, porque cortado ele diz outra coisa.
 `segue` é o que o If/else do Job A lê: verdadeiro só com contrato válido, sinal e nenhum ativo crítico.
 """
 
@@ -15,9 +17,29 @@ import re
 
 from . import contrato, prompts, risco, sanitiza
 
-VERSAO = "0.3.0"
+VERSAO = "0.4.0"
 DEVE_RE = re.compile(r"\bDEVE\b|\bSHALL\b")
 LIMITE_RESPOSTA = 4000
+
+
+def _corta_prosa(obj, schema):
+    """Corta no lugar o texto livre acima do `maxLength` do schema. Devolve um aviso por campo cortado."""
+    props = schema["properties"]
+    avisos = []
+
+    def corta(valor, limite, campo):
+        if not isinstance(valor, str) or len(valor) <= limite:
+            return valor
+        avisos.append(f"{campo} cortado: {len(valor)} caracteres, máximo {limite}")
+        return "".join(valor[:limite - 1].rsplit(None, 1)[:1]) + "…"
+
+    if "diagnostico" in obj:
+        obj["diagnostico"] = corta(obj["diagnostico"], props["diagnostico"]["maxLength"], "diagnostico")
+    perguntas = obj.get("perguntas_abertas")
+    if isinstance(perguntas, list):
+        limite = props["perguntas_abertas"]["items"]["maxLength"]
+        obj["perguntas_abertas"] = [corta(p, limite, f"perguntas_abertas[{i}]") for i, p in enumerate(perguntas)]
+    return avisos
 
 
 def confere(resposta, issue_id, classes, versao_prompt=None):
@@ -38,7 +60,9 @@ def confere(resposta, issue_id, classes, versao_prompt=None):
         return resultado
     if len(resposta) > LIMITE_RESPOSTA:
         resultado["avisos"].append(f"resposta com {len(resposta)} caracteres; o prompt pede no máximo {LIMITE_RESPOSTA}")
-    erros = contrato.valida(obj, contrato.carrega("triagem"))
+    schema = contrato.carrega("triagem")
+    resultado["avisos"] += _corta_prosa(obj, schema)
+    erros = contrato.valida(obj, schema)
     if erros:
         # O resto supõe os tipos do schema. Sem a triagem no resultado: um campo de outro tipo
         # derrubaria a gravação de todos os runs da ronda.
