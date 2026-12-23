@@ -12,6 +12,7 @@
     {
       "job_cluster_key": "classico",
       "new_cluster": {
+        "policy_id": "<policy_id do degrau 0, passo 0.4>",
         "spark_version": "<spark_version, ex.: 16.4.x-scala2.12>",
         "node_type_id": "<node_type_id pequeno da sua nuvem>",
         "kind": "CLASSIC_PREVIEW",

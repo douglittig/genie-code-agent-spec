@@ -20,7 +20,7 @@ Estes itens dependem de outra pessoa e costumam demorar. Peça todos no primeiro
 |---|---|---|
 | Admin do workspace | Genie Code ligado em Agent mode, com a tarefa **Genie Code** disponível em Jobs | E1 |
 | Admin do workspace | 3 service principals, os papéis e os segredos OAuth deles | 0.4 |
-| Admin do workspace | A compute policy só de job, se ele não deixar criar job cluster sem uma | 0.4 |
+| Admin do workspace | A compute policy só de job, com uso liberado para os SPs: sem ela, o Job A não sobe cluster | 0.4 |
 | Admin do workspace | O que o agente ganharia sem ninguém dar: a policy Personal Compute, os grants do schema `default` do catálogo do workspace e os MCPs da Databricks | 0.4, 0.5 |
 | Dono do `<catalogo_dev>` | 3 schemas, 1 Volume, 4 tabelas, 4 views e os grants | 0.3, 0.5 |
 | Dono da extração do Jira | As issues em tabela, com o changelog e os comentários; `SELECT` nelas para quem cria a view | 0.3 |
@@ -146,19 +146,20 @@ Anote o `applicationId` de cada um em `ambiente/variaveis.json`, nos lugares ind
 - **Prazo do segredo:** escolha o prazo ao gerar (até 1 ano) e anote a rotação em `ambiente/decisoes.md`. Sem prazo, ele vence em 14 dias em conta criada desde 17/12/2026, e nas demais a partir de 15/03/2027.
 - **Teto de gasto:** o SP paga o Genie Code desde o primeiro uso, porque a franquia mensal é por usuário. Peça ao admin da conta um orçamento com alerta, filtrado pela tag `databricks-product: genie`. Cuidado com **Block usage** num limite compartilhado: ele bloqueia todo mundo daquele escopo, não só a fábrica. E a contagem atrasa: o orçamento avisa, não segura o gasto no centavo.
 - **Quem opera:** crie um grupo com quem vai disparar os jobs à mão e ponha o nome dele em `bundle.grupo_operacao`. O deploy dá a ele permissão de rodar os jobs do target `fabrica`, e nada além disso. Não use `admins`.
-- **Compute policy:** se o workspace só deixa criar job cluster com uma, crie uma que sirva **só para job**, com a máquina fixa:
+- **Compute policy:** quem cria o job cluster é o *Run as* do job, e um SP só com `workspace-access` não pode. Sem policy, o run cai antes de começar, com `You are not authorized to create clusters`. Crie uma que sirva **só para job**, com a máquina fixa:
   ```bash
-  databricks cluster-policies create --name fabrica-jobs --definition '{
+  databricks cluster-policies create --name fabrica-jobs --max-clusters-per-user <max_concurrent_runs × 2> --definition '{
     "cluster_type":   {"type": "fixed", "value": "job"},
     "node_type_id":   {"type": "fixed", "value": "<node_type_id>"},
     "is_single_node": {"type": "fixed", "value": true}}'
   databricks cluster-policies update-permissions <policy_id> --json '{"access_control_list": [
+    {"service_principal_name": "<application_id_sp_agente>", "permission_level": "CAN_USE"},
     {"service_principal_name": "<application_id_do_sp_do_ci>", "permission_level": "CAN_USE"},
     {"service_principal_name": "<application_id_sp_entrega>", "permission_level": "CAN_USE"}]}'
   ```
-  O `fabrica-ci` cria os jobs do bundle, e o `<sp_entrega>` os roda: os dois precisam dela. Ponha o ID em `bundle.policy_id` e acrescente `"policy_id": "<id>"` em cada `new_cluster` dos JSON de job deste roteiro.
+  O `<sp_agente>` roda o Job A, o `<sp_entrega>` roda os do bundle, e o `fabrica-ci` os cria. Ponha o ID em `bundle.policy_id` e no `policy_id` dos JSON de job deste roteiro.
 - **Genie Code:** só o `<sp_agente>` usa. Os outros SPs não recebem esse acesso.
-- **Sem criar cluster:** o `<sp_agente>` não recebe `allow-cluster-create` nem uso de compute policy. Com qualquer um dos dois, ele subiria um cluster próprio, fora do que a fábrica controla. Confira o campo `entitlements` e os grupos dele. Quem cria os clusters é a definição do job; se o run do Job A falhar por falta de permissão para criar cluster, anote o erro e dê a ele `CAN_USE` na `fabrica-jobs`, nunca `allow-cluster-create`.
+- **Só a `fabrica-jobs`:** o `<sp_agente>` não recebe `allow-cluster-create` nem o uso de outra policy. Confira o campo `entitlements` e os grupos dele. **O que sobra de risco:** com a policy, o agente consegue criar um job dele e gastar cluster, só de job e só na máquina fixada. O limite de clusters por usuário segura a quantidade; a documentação não diz se ele conta cluster de job. Aceite por escrito em `ambiente/decisoes.md`, e confira no E7.
 - **Personal Compute:** essa policy vem [liberada para todos os usuários da conta](https://docs.databricks.com/aws/en/admin/clusters/personal-compute) e deixa criar um cluster interativo. Não aparece em `entitlements`. Peça ao admin para restringi-la a um grupo que não tenha os SPs. A documentação não diz se ela alcança service principal: o E1 confere.
 - **MCPs da Databricks:** a partir de meados de dezembro de 2026, uma policy da plataforma (`default_mcp_access`) [dá a todos os usuários da conta](https://docs.databricks.com/aws/en/release-notes/whats-coming) o uso dos MCPs que ela fornece. O admin tira cada um com a tag de sistema `system.block_default_access` = `mcp`. Faça isso antes do E1, que para se aparecer MCP com escrita.
 - **Sem permissão em job:** o `<sp_agente>` não recebe permissão em job nenhum, nem no Job A.
@@ -223,7 +224,19 @@ databricks secrets put-secret <scope_entrega> jira-entrega
 O Job A lê os notebooks do `<repo_fabrica>` por Git remoto, com a credencial de Git do *Run as*. Essa credencial **só lê** o `<repo_fabrica>`, porque o agente a alcança.
 
 1. No provedor de Git, crie um token só leitura do `<repo_fabrica>`.
-2. Gere um segredo OAuth do `<sp_agente>` na página do SP, com o escopo `workspace` e o menor prazo. Monte um perfil temporário em `~/.databrickscfg`. Sem a linha `scopes`, a CLI pede `all-apis` e o login falha:
+2. Como admin do workspace, registre a credencial em nome do SP. O `<id_sp_agente>` é o `id` numérico que a criação devolveu, não o `applicationId`. O token entra sem aparecer na tela nem no histórico:
+   ```bash
+   read -rsp "Token: " T; echo
+   printf %s "$T" | jq -Rs --argjson id <id_sp_agente> '{git_provider: "<provedor_cli>", git_username: "<usuario>", personal_access_token: ., principal_id: $id}' | databricks git-credentials create --json @/dev/stdin
+   unset T
+   databricks git-credentials list --principal-id <id_sp_agente>
+   ```
+   O `<provedor_cli>` é `gitHub` ou `bitbucketCloud`. Não é o `git.provedor` de `variaveis.json`, que se escreve `github` ou `bitbucket_cloud`. Medido com GitHub; com Bitbucket, confira no primeiro run.
+3. Anote a rotação do token em `ambiente/decisoes.md`.
+
+**Se a API recusar o `principal_id`,** registre a credencial como o próprio SP:
+
+1. Gere um segredo OAuth do `<sp_agente>` na página do SP, com o escopo `workspace` e o menor prazo. Monte um perfil temporário em `~/.databrickscfg`. Sem a linha `scopes`, a CLI pede `all-apis` e o login falha:
    ```ini
    [<perfil_sp_agente>]
    host          = https://<workspace>
@@ -232,9 +245,8 @@ O Job A lê os notebooks do `<repo_fabrica>` por Git remoto, com a credencial de
    auth_type     = oauth-m2m
    scopes        = workspace
    ```
-3. Com esse perfil, registre a credencial: `databricks git-credentials create <provedor_cli> --git-username <usuario> --personal-access-token <token> -p <perfil_sp_agente>`.
-   O `<provedor_cli>` é `gitHub` ou `bitbucketCloud`. Não é o `git.provedor` de `variaveis.json`, que se escreve `github` ou `bitbucket_cloud`.
-4. Apague o segredo OAuth do SP e o perfil depois, e anote a rotação do token em `ambiente/decisoes.md`.
+2. Rode o comando do passo 2 acima com `-p <perfil_sp_agente>` e sem o `principal_id`.
+3. Apague o segredo OAuth do SP e o perfil.
 
 ## 0.8 · Fechar `ambiente/` e criar os Git Folders (Você)
 
@@ -322,7 +334,8 @@ A linha de base mede Plan, Build, Review e o ponta a ponta. Para cada etapa que 
 | `STOCKOUT` ou máquina indisponível ao subir o cluster | A nuvem está sem essa máquina na região | Troque a máquina em `bundle.node_type_id` e nos JSON de job, ou ligue os *flexible node types* no workspace |
 | `QUOTA_EXCEEDED` ao subir o cluster | Os runs ao mesmo tempo passam da cota de núcleos da nuvem | Diminua `max_concurrent_runs` do Job A, ou peça mais cota (degrau 1, passo 1.2) |
 | `exceeds the limit of 10000 characters` | Uma tarefa cita um task value maior que o limite de uma referência, que a documentação não traz | O framework atual já corta a issue para o prompt caber. Se você mudou o prompt, rode os testes do clone |
-| Falta de permissão para criar cluster | A identidade não pode criar cluster sem policy | Compute policy (passo 0.4). Nunca `allow-cluster-create` para o `<sp_agente>` |
+| `You are not authorized to create clusters` | O *Run as* do job não tem uso da compute policy, ou o `new_cluster` está sem `policy_id` | Os dois, no passo 0.4. Nunca `allow-cluster-create` para o `<sp_agente>` |
+| `The job's run-as identity doesn't have Can run permission on this Genie Code task` | A tarefa Genie Code é um objeto de quem a criou, com permissão própria, separada da do job | Dê "Can run" ao `<sp_agente>` (degrau 1, passo 1.4) |
 | `CERTIFICATE_VERIFY_FAILED` | Proxy da rede que inspeciona TLS | Instale o certificado da rede no cluster por init script |
 | Tempo esgotado ao chamar Jira ou Git | Firewall, ou saída só por proxy | Libere o host. Com proxy, defina `HTTPS_PROXY` e `NO_PROXY` (com o host do workspace) em `spark_env_vars` do cluster |
 | `faltam as colunas …` ou `precisa ser ARRAY` | A view `issues` não segue o contrato | Ajuste a view pelo [`sql/0_issues.sql`](sql/0_issues.sql); os nomes e os tipos da direita não mudam |

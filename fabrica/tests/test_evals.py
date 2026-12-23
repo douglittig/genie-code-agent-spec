@@ -146,6 +146,20 @@ class Comando(unittest.TestCase):
         self.assertIn("sinal: 100% (10 de 10; a taxa real fica entre 72% e 100%)", saida)
         self.assertIn("classe mais comum: 60%", saida)
 
+    def test_confere_sem_gabarito_nem_regua(self):
+        for nome in ("regua.json", "decisoes.csv"):
+            (self.pasta / nome).unlink()
+        self._responde("DADOS-1", "sinal", rodada="solta")
+        codigo, saida = self._roda("confere", "solta")
+        self.assertEqual(codigo, 0, saida)
+        self.assertIn("passou   DADOS-1.1.json: sinal · M · confiança alta", saida)
+        self._responde("DADOS-2", "ruido", rodada="solta", versao="0.2.0-velho")
+        (self.pasta / "respostas" / "solta" / "DADOS-3.1.json").write_text("```json\n{}\n```", encoding="utf-8")
+        codigo, saida = self._roda("confere", "solta")
+        self.assertEqual(codigo, 1)
+        self.assertIn("REPROVOU DADOS-2.1.json: a resposta é do prompt 0.2.0-velho", saida)
+        self.assertIn("REPROVOU DADOS-3.1.json", saida)
+
     def test_repeticao_que_muda_reprova(self):
         self._rodada()
         self._responde("DADOS-7", "sinal", 3)

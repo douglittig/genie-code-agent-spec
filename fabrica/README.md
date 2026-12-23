@@ -12,6 +12,10 @@ Código da fábrica descrita no [handoff](../docs/fabrica-agentica/handoff-genie
 
 ## Por onde começar
 
+**Só quer ver o agente triar uma issue?** Siga o [primeiro teste](PRIMEIRO_TESTE.md): um caminho só, do zero ao primeiro run pago, com issues inventadas. A primeira etapa não precisa de infraestrutura.
+
+Para implantar:
+
 1. Leia o [roteiro](../docs/fabrica-agentica/roteiro.md): a ordem que descobre cedo se a fábrica funciona no seu workspace, e o que corrigir antes do primeiro job.
 2. Leia o handoff (seções 3, 4 e 7) e o [degrau 0](degraus/0-preparacao.md).
 3. Faça o clone privado (passo 0.2) e preencha `ambiente/` a partir de [`exemplos/ambiente/`](exemplos/ambiente/).
@@ -22,6 +26,7 @@ Código da fábrica descrita no [handoff](../docs/fabrica-agentica/handoff-genie
 
 ```
 fabrica/
+├── PRIMEIRO_TESTE.md    # passo a passo do zero ao primeiro run pago
 ├── fabrica_core/        # núcleo em Python puro (só biblioteca padrão): contrato, sanitização,
 │                        # issue por tabela, Jira, Git, Jobs API, prompts, triagem, entrada,
 │                        # entrega, disparo, linha de base, evals
@@ -30,9 +35,9 @@ fabrica/
 ├── prompts/             # prompts das tarefas Genie Code; a `entrada` os monta a partir do commit (D9)
 ├── degraus/             # roteiro de implantação, passo a passo, com SQL e o JSON do Job A
 ├── experimentos/        # E1–E15: roteiro, notebooks, jobs de teste e consulta de custo
-├── exemplos/            # modelo de ambiente/ e do CI do clone
+├── exemplos/            # modelo de ambiente/ e do CI do clone, e issues inventadas para o primeiro teste
 ├── resources/           # jobs do bundle (Job B e linha de base); o Job A fica fora, só UI
-├── avalia.py            # nota da triagem contra a decisão das pessoas, na sua máquina
+├── avalia.py            # na sua máquina: monta o prompt, confere a resposta e dá a nota da triagem
 ├── databricks.yml       # bundle: targets dev e fabrica
 ├── bundle_vars.py       # exporta BUNDLE_VAR_* de ambiente/variaveis.json
 └── tests/               # unittest, com respostas de API gravadas

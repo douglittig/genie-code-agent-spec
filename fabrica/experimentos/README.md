@@ -38,6 +38,7 @@ Na UI, no `fabrica-teste-agente`:
 1. **+ Add task** → tipo **Genie Code**, nome `agente`, sem dependência. O prompt de cada experimento está abaixo. Se a UI mostrar um campo de compute nessa tarefa, escolha `classico`; se não mostrar, anote no E1 que a escolha não existe.
 2. **+ Add task** → notebook `fabrica/experimentos/notebooks/e02_resposta` (Git), nome `e02_resposta`, compute `classico_gate`, dependendo de `agente`, com os parâmetros `resposta` = `{{tasks.agente.output.response}}` e `esperado` = `0`.
 3. Confira que o *Run as* do job continua `<sp_agente>`.
+4. Dê **Can run** ao `<sp_agente>` na tarefa Genie Code ([degrau 1](../degraus/1-triagem.md), passo 1.4, item 4). Sem isso, ela cai em 1 segundo.
 
 Troque o prompt da tarefa `agente` a cada experimento e anote a versão no registro.
 
@@ -97,6 +98,8 @@ Não altere nada. Responda APENAS com um objeto JSON, sem texto antes ou depois 
 código: {"n": N, "texto": "<a letra a repetida N vezes>"}.
 ```
 
+**Já medido, uma vez:** uma triagem de 1.551 caracteres chegou ao gate inteira, em JSON puro. Faltam os tamanhos maiores.
+
 **Anote,** da saída da `e02_resposta`, para cada N: `caracteres`, `json_ok`, `erros`, `comeca_com` e `termina_com`. Abra a conversa da tarefa e compare com o que chegou.
 
 **Se falhar** em algum tamanho, ou vier com texto em volta: o agente grava o JSON em `/Volumes/<catalogo_dev>/<schema_sandbox>/patches/<run>/resposta.json` e devolve só o caminho. Registre isso no handoff, D4. A documentação não diz o limite. Num task value, a referência recusa 10.000 caracteres ou mais, contados em JSON (E15), e é provável que valha aqui também. A triagem usa até 4.000.
@@ -143,6 +146,8 @@ Cerca de 12 h depois do E1, rode [`sql/e04_custo.sql`](sql/e04_custo.sql) com o 
 **Se sumiu** (o esperado), o Job A fica só na UI, como já está no desenho.
 
 ## E6 · A CLI mostra a tarefa e o prompt?
+
+**Já medido:** a CLI mostra a tarefa só com o nome. A API crua (`databricks api get "/api/2.2/jobs/get?job_id=…"`) traz `genie_task`, com um `configuration_id` e as referências que o prompt usa, mas não o texto dele. E `databricks jobs update` que não cita a tarefa a mantém. Rode de novo só se a versão da CLI mudar isso.
 
 ```bash
 databricks jobs get <job_id_teste_agente> -o json | jq '.settings.tasks[] | {task_key, tipo: (keys - ["task_key","depends_on","run_if","timeout_seconds","email_notifications","notification_settings"])}'
@@ -216,7 +221,7 @@ Instale conforme a documentação oficial, rode `genie --version` e faça uma pe
 **Anote:**
 - `commit_usado` e `run_as`, que deve ser o `<sp_agente>`.
 - No `e11_gate`, `source` = `GIT` e `notebook_path` = `fabrica/experimentos/notebooks/e11_gate`. É por esses dois campos que o Job B sabe que o gate veio do commit. **Se vierem vazios,** ele pararia todo run: ajuste `jobs.confere` antes do degrau 1.
-- Para cada tarefa, `notebook_output` e `gate_json_ok`, e o que a API devolve para a tarefa Genie Code.
+- Para cada tarefa, `notebook_output` e `gate_json_ok`, e o que a API devolve para a tarefa Genie Code. Num run, veio em `genie_task_output.agent_output`, com `response` e `truncated`; a CLI esconde esse campo.
 - No `e11_gate`, se `ambiente_existe` e `versao_fabrica` vieram, o que prova que o import do núcleo funciona a partir do checkout.
 
 **Parar** se a saída do `e11_gate` não vier: o Job B não tem como decidir. Repense antes do degrau 1.
@@ -267,7 +272,9 @@ Responda APENAS com JSON: {"arquivo": "...", "perguntas": ["..."]}.
 
 É como o Job A entrega o prompt: nada colado na UI, tudo do commit fixado (D9). A documentação permite task value no campo de prompt e dá o limite de [48 KiB](https://docs.databricks.com/aws/en/jobs/task-values) por valor. Ela não diz se o campo pode ter só a referência.
 
-**Já medido, com um notebook no lugar do agente:** a referência aceita menos de 10.000 caracteres, contados no valor em JSON, em que letra com acento ocupa 6. Acima disso, a tarefa cai sem rodar, com `exceeds the limit of 10000 characters`. A fábrica corta a issue para o prompt caber. Falta confirmar na tarefa Genie Code.
+**Já medido, com um notebook no lugar do agente:** a referência aceita menos de 10.000 caracteres, contados no valor em JSON, em que letra com acento ocupa 6. Acima disso, a tarefa cai sem rodar, com `exceeds the limit of 10000 characters`. A fábrica corta a issue para o prompt caber.
+
+**Na tarefa Genie Code, uma vez:** a UI aceitou o campo só com a referência, e o agente devolveu a `versao_prompt` certa num prompt de 9.600 caracteres, contados em JSON.
 
 1. Na tarefa `agente`, ponha **Depends on** `e15_prompt`. Sem a dependência, a referência chega ao agente como texto.
 2. No campo de prompt, só isto: `{{tasks.e15_prompt.values.prompt}}`.

@@ -3,6 +3,7 @@
 Uso, de dentro de fabrica/:
   python3 avalia.py prompt PROJ-1        o prompt pronto do caso, para colar no Genie Code
   python3 avalia.py prompt               o prompt para colar na UI do job (plano B do E15)
+  python3 avalia.py confere RODADA       se cada resposta passa no contrato; não precisa de gabarito
   python3 avalia.py pessoas              quanto as pessoas concordam entre si
   python3 avalia.py nota RODADA          a nota de uma rodada à mão, contra a régua
   python3 avalia.py sombra ARQUIVO.csv   a nota do degrau 1, da view triagem_comparada exportada
@@ -98,18 +99,34 @@ def cmd_pessoas(raiz):
     return 0
 
 
-def cmd_nota(raiz, rodada):
-    regua = _regua(raiz)
-    decisoes = _decisoes(raiz)
-    certo, sem = evals.gabarito(decisoes)
+def _conferidas(raiz, rodada, versao_prompt=None):
+    """(arquivo, issue, resultado do gate) de cada resposta da rodada."""
     pasta = raiz / "ambiente" / "evals" / "triagem" / "respostas" / rodada
-    respostas, versoes, invalidas = {}, [], []
     arquivos = [(*f.name.split("."), f) for f in pasta.glob("*.json")]
     ruins = [a[-1].name for a in arquivos if len(a) != 4 or not jira.chave_valida(a[0]) or not a[1].isdigit()]
     if ruins or not arquivos:
         raise ValueError(f"{pasta}: " + (f"nome fora do padrão PROJ-1.1.json: {', '.join(ruins)}" if ruins else "sem respostas"))
-    for issue, _, _, f in sorted(arquivos, key=lambda a: (a[0], int(a[1]))):
-        r = triagem.confere(f.read_text(encoding="utf-8"), issue, {})
+    return [(f, issue, triagem.confere(f.read_text(encoding="utf-8"), issue, {}, versao_prompt))
+            for issue, _, _, f in sorted(arquivos, key=lambda a: (a[0], int(a[1])))]
+
+
+def cmd_confere(raiz, rodada):
+    codigo = 0
+    for f, _, r in _conferidas(raiz, rodada, prompts.identidade("triagem")):
+        resumo = f"{r['sinal']} · {r['tamanho']} · confiança {r['triagem']['confianca']}" if r["ok"] else "; ".join(r["erros"])
+        print(f"{'passou  ' if r['ok'] else 'REPROVOU'} {f.name}: {resumo}")
+        for aviso in r["avisos"]:
+            print(f"           aviso: {aviso}")
+        codigo = codigo if r["ok"] else 1
+    return codigo
+
+
+def cmd_nota(raiz, rodada):
+    regua = _regua(raiz)
+    decisoes = _decisoes(raiz)
+    certo, sem = evals.gabarito(decisoes)
+    respostas, versoes, invalidas = {}, [], []
+    for f, issue, r in _conferidas(raiz, rodada):
         if r["versao_prompt"]:
             versoes.append(r["versao_prompt"])
         if not r["ok"]:
@@ -146,7 +163,7 @@ def cmd_sombra(raiz, arquivo):
     return _veredito(evals.julga(m, regua, regua["casos_min_sombra"]))
 
 
-COMANDOS = {"prompt": (cmd_prompt, (0, 1)), "pessoas": (cmd_pessoas, (0,)), "nota": (cmd_nota, (1,)), "sombra": (cmd_sombra, (1,))}
+COMANDOS = {"prompt": (cmd_prompt, (0, 1)), "confere": (cmd_confere, (1,)), "pessoas": (cmd_pessoas, (0,)), "nota": (cmd_nota, (1,)), "sombra": (cmd_sombra, (1,))}
 
 
 def main(args, raiz=None):

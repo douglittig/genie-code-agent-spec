@@ -120,15 +120,18 @@ class Compute(unittest.TestCase):
 
     def test_um_modelo_de_cluster_so(self):
         # O perfil `singleNode` no spark_conf é recusado junto com um modo de acesso; quem pede um nó
-        # só é `is_single_node`. Os cinco arquivos têm de mudar juntos.
+        # só é `is_single_node`. Sem `policy_id`, o SP que roda o job não pode criar o cluster e o run
+        # cai antes de começar. Os cinco arquivos têm de mudar juntos.
         modelo = {"kind": "CLASSIC_PREVIEW", "is_single_node": True, "data_security_mode": "USER_ISOLATION"}
         for arq in JOBS_JSON:
             for c in json.loads(arq.read_text(encoding="utf-8"))["job_clusters"]:
-                fixo = {k: v for k, v in c["new_cluster"].items() if k not in ("spark_version", "node_type_id")}
+                self.assertIn("policy_id", c["new_cluster"], f"{arq.name}: {c['job_cluster_key']}")
+                fixo = {k: v for k, v in c["new_cluster"].items() if k not in ("spark_version", "node_type_id", "policy_id")}
                 self.assertEqual(fixo, modelo, f"{arq.name}: {c['job_cluster_key']}")
         for arq in (FABRICA / "resources").glob("*.job.yml"):
             bloco = re.search(r"(?m)^          new_cluster:\n((?: {12}.*\n)+)", arq.read_text(encoding="utf-8")).group(1)
             campos = dict(l.strip().split(": ", 1) for l in bloco.splitlines())
+            self.assertIn("policy_id", campos, arq.name)
             fixo = {k: json.loads(v) if v == "true" else v for k, v in campos.items()
                     if k not in ("spark_version", "node_type_id", "policy_id")}
             self.assertEqual(fixo, modelo, arq.name)

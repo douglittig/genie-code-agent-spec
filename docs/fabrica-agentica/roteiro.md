@@ -13,7 +13,9 @@ Este arquivo dá a **ordem** e os **critérios para seguir ou parar**. O passo a
 
 ## Onde estamos
 
-O código do degrau 0 e do degrau 1 existe e passa nos testes. **Nada dele rodou num workspace.** Os testes usam respostas de API escritas por nós: provam a lógica, não a plataforma. Tudo o que depende do Databricks (o cluster sobe? a resposta do agente chega ao gate? o Job B consegue lê-la?) ainda é suposição.
+O código do degrau 0 e do degrau 1 existe e passa nos testes. **Num workspace de teste, ele rodou poucas vezes e só com issues inventadas:** o cluster sobe, o Job A roda com um service principal, a tarefa Genie Code responde e o gate lê a resposta. Foi **uma** triagem paga, com um prompt que já mudou. O preço dela, a rede fechada, o que o agente alcança além do pedido e a qualidade em issue real continuam sem prova. O detalhe está na [revisão](revisao-2026-12-22.md#primeiro-run-com-o-genie-code).
+
+**Para ver isso no seu workspace,** siga o [primeiro teste](../../fabrica/PRIMEIRO_TESTE.md). Ele adianta a etapa 1 e boa parte da etapa 2 com o caminho mais curto, e diz o que fica faltando.
 
 Por isso a ordem abaixo não é a dos degraus. Ela põe na frente o que pode matar o projeto e custa pouco para descobrir.
 
