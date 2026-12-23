@@ -9,7 +9,7 @@ updated_at: 2026-12-22
 
 Trilha de estudo da ideia #29 do banco de ideias, o desafio de estudo para 2027. As fontes falam em fábrica de software; a nossa é de dados, e o nome segue isso. As fontes primárias (texto integral de terceiros) ficam em [assets/documentation/fabrica-agentica/](../../assets/documentation/fabrica-agentica/), cópia local fora do git (`.gitignore`).
 
-**Por onde começar:** o [roteiro](roteiro.md) diz a ordem, quando parar e o que estudar antes de cada etapa.
+**Por onde começar:** para ver o agente triar uma issue, o [primeiro teste](../../fabrica/PRIMEIRO_TESTE.md), passo a passo. Para implantar, o [roteiro](roteiro.md) diz a ordem, quando parar e o que estudar antes de cada etapa.
 
 **Qual vale:** para o desenho e as decisões, o handoff. A visão executiva, o board executivo e o PDF dele foram alinhados ao handoff em 22/12. O esboço é de antes de 21/12 e ainda mostra só S e M seguindo pela fábrica. A decisão atual é que todos os tamanhos seguem, com paradas humanas por fase (handoff, seção 3.1, D5 e D14 a D16).
 

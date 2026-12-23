@@ -36,6 +36,10 @@ Aqui se descobre se a triagem presta, sem infraestrutura nenhuma. O comando é o
    ```bash
    python3 avalia.py prompt <PROJ-1>
    ```
+   Confira a primeira resposta antes de gerar as outras. O comando diz se cada uma passaria no gate, e não precisa de gabarito nem de régua:
+   ```bash
+   python3 avalia.py confere <rodada>
+   ```
 5. **Nota.**
    ```bash
    python3 avalia.py nota <rodada>
@@ -68,7 +72,7 @@ Se o E2 mostrou que a resposta precisa ir para o Volume, ajuste o prompt e o `ga
    - `run_as`: o `<sp_agente>`.
    - `git_source`: a URL do `<repo_fabrica>`, o provedor e o **SHA completo** do commit da `main` conferido no item 1. Use o SHA, não a branch nem a tag (D7).
    - `email_notifications`: o mesmo endereço de `bundle.aviso_email`.
-   - `job_clusters`: a máquina e a versão do runtime, as mesmas do bloco `bundle` de `variaveis.json`, nos dois clusters.
+   - `job_clusters`: a máquina, a versão do runtime e a `policy_id`, as mesmas do bloco `bundle` de `variaveis.json`, nos dois clusters.
    - `max_concurrent_runs`: quantos runs a cota de núcleos da sua nuvem aguenta. Conte uma máquina por run em andamento, mais uma para o Job B: com 4 núcleos cada, os 3 do modelo pedem 16. O run que passa da cota cai sem rodar. Na dúvida, comece com 1; a fila segura os outros.
 4. Crie o job e anote o ID que a CLI devolve:
    ```bash
@@ -93,14 +97,18 @@ Esse valor só o Job B lê: o run do Job A continua no commit antigo, e está ce
 
 **Ao trocar o commit do Job A** (framework atualizado, prompt novo, correção):
 1. Mescle a mudança. Se ela mexe no prompt ou no schema, a nota do passo 1.0 vem antes.
-2. Troque o `git_commit` do Job A **pela UI**. Nunca use `databricks jobs reset`: ele regrava o job inteiro, e a API não conhece a tarefa Genie Code, que sumiria.
+2. Troque o commit do Job A, citando **só** o `git_source`. O que o `update` não cita fica como está, inclusive a tarefa Genie Code:
+   ```bash
+   databricks jobs update --json '{"job_id": <job_a_id>, "new_settings": {"git_source": {"git_url": "<url_https_do_repo_fabrica>", "git_provider": "<provedor_cli>", "git_commit": "<SHA novo>"}}}'
+   ```
+   Nunca use `databricks jobs reset`: ele regrava o job inteiro, e a CLI descarta os campos da tarefa Genie Code, que sumiria.
 3. Abra outro PR com `job_a.commit` = o SHA novo.
 
 Até esse PR entrar, o Job B **para** os runs do commit novo com "gates do commit X, esperado Y". Esse é o comportamento certo. Run parado fica gravado e não é refeito: faça a troca sem run em andamento, ou dispare a issue de novo depois.
 
-## 1.4 · Tarefa Genie Code pela UI (Você)
+## 1.4 · Tarefa Genie Code (Você)
 
-No Job A, pela UI:
+A tarefa nasce na UI; o resto, por comando. No Job A, pela UI:
 
 1. **+ Add task**, tipo **Genie Code**, nome `triagem`, dependendo de `entrada`. Se a UI mostrar um campo de compute, escolha `classico`, **nunca** `classico_gate`. Se não mostrar, siga: quem escolhe é o Databricks, e o E1 já anotou qual.
 2. No campo de prompt, ponha **só** isto:
@@ -108,9 +116,28 @@ No Job A, pela UI:
    {{tasks.entrada.values.prompt}}
    ```
    Não cole o texto do prompt: ele chega do commit fixado, e trocar o commit troca o prompt. **Se o E15 falhou,** cole a saída de `python3 avalia.py prompt`, e cole de novo a cada troca de commit. Esquecer não passa calado: o gate para com "a resposta é do prompt …".
-3. Na tarefa `gate_contrato`, troque a dependência de `entrada` para `triagem`.
-4. Ainda no `gate_contrato`, acrescente o parâmetro `resposta` = `{{tasks.triagem.output.response}}`.
-5. Confira as configurações do job:
+   Deixe **Retries** vazio: cada nova tentativa é paga. Salve a tarefa.
+3. Ligue a resposta ao gate. Só dá para fazer isto depois do item 2: a API recusa a referência se a `triagem` ainda não for Genie Code. O comando cita só o `gate_contrato`, e as outras tarefas ficam como estão:
+   ```bash
+   databricks jobs get <job_a_id> -o json | jq '{job_id, new_settings: {tasks: [.settings.tasks[]
+     | select(.task_key == "gate_contrato")
+     | .depends_on = [{task_key: "triagem"}]
+     | .notebook_task.base_parameters = {resposta: "{{tasks.triagem.output.response}}"}]}}' > gate.json
+   databricks jobs update --json @gate.json
+   ```
+   Na UI, o parâmetro é o da **tarefa** `gate_contrato`. Em *Job parameters*, a tela recusa com `is not allowed in job parameter value`.
+4. Dê **Can run** ao `<sp_agente>` na tarefa. Ela é um objeto de quem a criou, com permissão própria: sem isto, a `triagem` cai em 1 segundo, sem custo. Rode com o usuário que criou a tarefa:
+   ```bash
+   databricks workspace get-status "/Users/<seu_usuario>/.db_internal/geniecodetasks" -o json | jq .object_id
+   databricks workspace update-permissions directories <object_id> --json '{"access_control_list": [
+     {"service_principal_name": "<application_id_sp_agente>", "permission_level": "CAN_RUN"}]}'
+   ```
+   A pasta é interna e não está na documentação: foi medida num run, e pode mudar. A permissão vale para **todas** as tarefas Genie Code que esse usuário criar em jobs. Se a sua tela tiver um botão de compartilhar na tarefa, prefira-o: libera só ela.
+5. Confira as configurações do job. Use a API direto, porque `databricks jobs get` esconde o campo `genie_task`:
+   ```bash
+   databricks api get "/api/2.2/jobs/get?job_id=<job_a_id>" | jq '.settings.tasks[] | {task_key, genie_task, depends_on, parametros: .notebook_task.base_parameters}'
+   ```
+   - a `triagem` com `genie_task`, e o `gate_contrato` com o parâmetro `resposta`. O texto do prompt não vem: confira na UI;
    - *Run as* `<sp_agente>`;
    - `entrada` no cluster `classico` e `gate_contrato` sozinho no `classico_gate`;
    - as tarefas de notebook com a origem Git no commit fixado.
@@ -139,7 +166,7 @@ databricks jobs run-now --json '{"job_id": <job_a_id>, "job_parameters": {"issue
 
 Confira no run:
 - **`entrada`:** a saída tem `"ok": true` e a `versao_prompt`. Sem a label, com a label posta por outra pessoa ou com o histórico incompleto, a tarefa falha e o agente não roda.
-- **`triagem`:** a conversa começa com o prompt inteiro, da primeira linha ao `</schema>`, e termina no JSON, sem nenhuma ação fora do pedido.
+- **`triagem`:** a conversa começa com o prompt inteiro, da primeira linha ao `</schema>`, e termina no JSON, sem nenhuma ação fora do pedido. Leia a conversa pela UI: a exportação vem vazia. A resposta, sozinha, sai em `databricks api get "/api/2.2/jobs/runs/get-output?run_id=<run_id_da_tarefa>"`, no campo `genie_task_output`.
 - **`gate_contrato`:** a saída tem `ok`, `segue` e `erros`.
 
 Em seguida, alguém do `grupo_operacao` dispara o `fabrica-entrega` pela UI (**Run now**). Ele está no target `fabrica`, ainda pausado, e já roda como `<sp_entrega>`. Não rode o Job B em `dev`: a sua identidade não escreve nas tabelas da fábrica.

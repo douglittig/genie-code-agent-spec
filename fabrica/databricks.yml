@@ -47,7 +47,7 @@ variables:
   aviso_email:
     description: quem recebe o aviso de falha dos jobs (uma lista de distribuição, não uma pessoa)
   policy_id:
-    description: compute policy dos job clusters, se o workspace exigir uma (vazio = sem policy)
+    description: compute policy dos job clusters; vazio só serve se o Run as puder criar cluster sem policy, e SP da fábrica não pode
     default: ""
   node_type_id:
     description: tipo de máquina do compute clássico (pequeno; os jobs só chamam API)
