@@ -97,6 +97,28 @@ class GateTriagem(unittest.TestCase):
         for d in ("", "filtro errado", " " * 40):
             self.assertFalse(triagem.confere(resposta(diagnostico=d), "DADOS-12", CLASSES)["ok"], repr(d))
 
+    def test_texto_livre_comprido_e_cortado_com_aviso(self):
+        longo = "o join por item multiplica o valor do pedido " * 30
+        r = triagem.confere(resposta(diagnostico=longo, perguntas_abertas=["qual grão vale? " * 30, "curta?"]),
+                            "DADOS-12", CLASSES)
+        self.assertTrue(r["ok"], r["erros"])
+        self.assertTrue(r["segue"])
+        t = r["triagem"]
+        self.assertLessEqual(len(t["diagnostico"]), 500)
+        self.assertTrue(t["diagnostico"].endswith("…"))
+        self.assertLessEqual(len(t["perguntas_abertas"][0]), 200)
+        self.assertEqual(t["perguntas_abertas"][1], "curta?")
+        self.assertIn(f"diagnostico cortado: {len(longo)} caracteres, máximo 500", r["avisos"])
+        self.assertIn("perguntas_abertas[0] cortado", " ".join(r["avisos"]))
+
+    def test_corte_nao_salva_criterio_comprido_nem_tipo_errado(self):
+        criterio = [{"id": "C1", "texto": "QUANDO x, o sistema DEVE " + "y " * 200}]
+        for campos in ({"criterios": criterio}, {"diagnostico": 7}, {"diagnostico": " " * 600},
+                       {"perguntas_abertas": "uma só"}, {"perguntas_abertas": [7]}, {"ativos": ["a" * 200]}):
+            r = triagem.confere(resposta(**campos), "DADOS-12", CLASSES)
+            self.assertFalse(r["ok"], campos)
+            self.assertFalse(r["segue"], campos)
+
     def test_segredo_na_resposta_descarta_sem_repetir_o_valor(self):
         token = "ATATT3x" + "Ab1_" * 8
         for bruto in (resposta(diagnostico=f"achei {token} no notebook de carga"),
